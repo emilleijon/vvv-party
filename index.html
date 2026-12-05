@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Var var vi? – drickspelet</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Rubik:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fest, sen kväll, högljutt och enkelt att läsa från soffan
+   IDEA: ett sjökort på natten där röda nålar avgör vem som dricker
+   PICTURE: bilden + kartan är spelet; avslöjandet är en stor dom i guld eller rött
+   COLOUR and TYPE: nattblått, signalrött för straff, guld för att dela ut; Rubik + Inter
+   LAYOUT: bild och karta sida vid sida på stor skärm, staplade på mobil */
+:root{color-scheme:dark;--bg:#0b1d25;--panel:#12303b;--line:#24485a;--ink:#eef4f2;--mute:#9db3b7;--red:#ff4d2e;--gold:#ffd23f;--blue:#4fc3f7}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:700 16px Inter,system-ui,sans-serif;min-height:48px;padding:0 20px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.gold{background:var(--gold);border-color:var(--gold);color:#1a1400}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:#0a1a21;color:var(--ink);width:100%}
+.hide{display:none!important}.note{font-size:14px;color:var(--mute);margin:0}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px)}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,28px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:12px;height:58px;padding:0 max(2vw,14px);padding-top:env(safe-area-inset-top);border-bottom:1.5px solid var(--line)}
+.logo{font-size:22px;font-weight:800}.logo i{font-style:normal;color:var(--red)}
+.chip{font:700 14px Inter;padding:4px 10px;border-radius:999px;background:var(--panel);border:1.5px solid var(--line);white-space:nowrap}
+.sp{flex:1}
+#topInfo{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#timer.low{color:var(--red)}
+</style>
+<header class="top">
+  <h1 class="logo">Var var vi<i>?</i></h1>
+  <span class="chip hide" id="codeChip"></span>
+  <span class="sp"></span>
+  <span id="topInfo"></span>
+</header>
+
+<style>
+.hero{display:grid;gap:22px}
+.hero h2{font-size:clamp(34px,6vw,54px)}
+.hero p{max-width:60ch;margin:0;font-size:17px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.rules b{display:block;font:800 18px Rubik,sans-serif}
+.rules b.d{color:var(--red)}.rules b.g{color:var(--gold)}
+.form{display:grid;gap:12px;max-width:460px}
+</style>
+<main id="vLock" class="wrap hide">
+  <div class="card form">
+    <h2>Länken saknar nyckel</h2>
+    <p class="note">Spelet är låst. Använd hela länken du fick, eller skriv in lösenordet.</p>
+    <input id="passIn" autocomplete="off" placeholder="Lösenord">
+    <button class="pri" id="passBtn">Lås upp</button>
+    <p class="note" id="lockNote"></p>
+  </div>
+</main>
+
+<main id="vHome" class="wrap hide">
+  <div class="hero">
+    <h2>Gissa var bilden togs. Missar du, dricker du.</h2>
+    <p>En bild från våra resor och kvällar visas. Alla sätter en nål på kartan i sin egen mobil. När alla gissat avslöjas platsen – och vem som dricker.</p>
+    <ul class="rules" id="ruleList"></ul>
+    <div class="card form">
+      <input id="nameIn" maxlength="24" autocomplete="nickname" placeholder="Ditt namn">
+      <div id="joinBox" class="form">
+        <button class="pri" id="joinBtn">Gå med</button>
+      </div>
+      <div id="startBox" class="form">
+        <button class="pri" id="hostBtn">Starta nytt spel (jag är värd)</button>
+        <div class="row"><input id="codeIn" maxlength="4" autocapitalize="characters" placeholder="Kod" style="flex:1;text-transform:uppercase"><button id="codeBtn">Gå med</button></div>
+      </div>
+      <p class="note" id="homeNote"></p>
+    </div>
+  </div>
+</main>
+
+<style>
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+.join{display:grid;gap:14px;justify-items:center;text-align:center}
+.bigcode{font:800 clamp(56px,10vw,96px)/1 Rubik,sans-serif;letter-spacing:.08em;color:var(--gold)}
+.qr{background:#fff;border-radius:16px;padding:10px;width:min(240px,60vw)}.qr svg{display:block;width:100%;height:auto}
+.plist{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.plist li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:#0a1a21;border:1.5px solid var(--line);font-weight:600}
+.plist .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.plist button{min-height:28px;padding:0 8px;border:0;font-size:18px;color:var(--mute)}
+.set{display:grid;gap:10px;margin-top:16px}
+.set label{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:15px}
+.set input,.set select{min-height:42px}
+.set h3{font-size:18px;margin-top:8px}
+@media(max-width:760px){.lobby{grid-template-columns:1fr}}
+</style>
+<main id="vLobby" class="wrap hide">
+  <div class="lobby">
+    <div class="card join">
+      <p class="note">Koden till spelet</p>
+      <div class="bigcode" id="lobCode"></div>
+      <div class="qr" id="qr"></div>
+      <div class="row" style="justify-content:center"><button id="shareBtn">Dela länk</button><button id="copyBtn">Kopiera</button></div>
+      <p class="note" id="copyNote">Skanna koden eller öppna länken i mobilen.</p>
+    </div>
+    <div class="card">
+      <h2 style="font-size:30px">Spelare</h2>
+      <ul class="plist" id="pList"></ul>
+      <p class="note" id="lobNote" style="margin-top:12px"></p>
+      <div id="hostSet" class="set hide">
+        <label><span>Jag spelar också från den här skärmen</span><select id="hostPlay"><option value="0">Nej</option><option value="1">Ja</option></select></label>
+        <label><span>Antal bilder</span><select id="setRounds"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="all">Alla</option></select></label>
+        <label><span>Tid per bild</span><select id="setSecs"><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="0">Ingen</option></select></label>
+        <h3>Straff (klunkar)</h3>
+        <label><span>Längst bort dricker</span><input type="number" min="0" max="20" data-r="far"></label>
+        <label><span>Bom – mer än så här många km fel</span><input type="number" min="1" max="20000" data-r="missKm"></label>
+        <label><span>Bom dricker</span><input type="number" min="0" max="20" data-r="miss"></label>
+        <label><span>Ingen gissning dricker</span><input type="number" min="0" max="20" data-r="none"></label>
+        <label><span>Närmast delar ut</span><input type="number" min="0" max="20" data-r="close"></label>
+        <label><span>Mitt i prick – inom så här många km</span><input type="number" min="0" max="500" data-r="bullKm"></label>
+        <label><span>Mitt i prick delar ut</span><input type="number" min="0" max="20" data-r="bull"></label>
+        <label><span>Vinnaren delar ut</span><input type="number" min="0" max="20" data-r="winFinal"></label>
+        <label><span>Sist i totalen dricker</span><input type="number" min="0" max="20" data-r="lastFinal"></label>
+        <button class="pri" id="startBtn" style="margin-top:8px">Starta spelet</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<style>
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;padding:12px max(2vw,12px);height:calc(100dvh - 58px)}
+.photo{position:relative;margin:0;background:#050c10;border-radius:16px;overflow:hidden;border:1.5px solid var(--line);cursor:zoom-in}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.photo .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.side{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mapw{position:relative;flex:1;min-height:220px;border-radius:16px;overflow:hidden;border:1.5px solid var(--line)}
+#map{position:absolute;inset:0;background:#aad3df}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px}
+.bar .st{flex:1 1 160px;font-weight:600}
+.dones{display:flex;gap:6px;flex-wrap:wrap}
+.dones span{font-size:13px;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);color:var(--mute)}
+.dones span.ok{color:#0b1d25;background:var(--ink);border-color:var(--ink)}
+.res{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;overflow:auto;max-height:42%}
+.res h3{font-size:20px;margin-bottom:8px}
+.res ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.res li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.res .dot{width:14px;height:14px;border-radius:50%}
+.res .who b{display:block}.res .who span{font-size:13px;color:var(--mute)}
+.res .vd{font:800 17px Rubik,sans-serif;text-align:right;white-space:nowrap}
+.vd.d{color:var(--red)}.vd.g{color:var(--gold)}.vd.n{color:var(--mute);font-weight:600;font-family:Inter}
+.verdict{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:1000;min-width:min(92vw,420px);text-align:center;padding:16px 22px;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.5);animation:pop .35s ease-out}
+.verdict b{display:block;font:800 clamp(34px,8vw,54px)/1 Rubik,sans-serif}
+.verdict span{font-weight:600}
+.verdict.d{background:var(--red);color:#fff}.verdict.g{background:var(--gold);color:#1a1400}.verdict.n{background:var(--ink);color:#0b1d25}
+@keyframes pop{from{transform:translateX(-50%) scale(.85);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+.mk{display:flex;align-items:center;gap:5px;white-space:nowrap;pointer-events:none}
+.mk i{width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);flex:none}
+.mk span{font:700 13px Inter,sans-serif;color:#0b1d25;background:rgba(255,255,255,.92);padding:1px 6px;border-radius:6px}
+.mk.act i{width:22px;height:22px;background:#0b1d25;border-color:var(--gold);border-width:4px}
+.lbx{position:fixed;inset:0;background:rgba(3,8,10,.95);display:grid;place-items:center;z-index:2000;cursor:zoom-out}
+.lbx img{max-width:96vw;max-height:94dvh;object-fit:contain}
+@media(max-width:860px){.game{display:block;height:auto;padding:10px}.photo{height:36dvh}.mapw{height:calc(64dvh - 190px);min-height:260px;flex:none;margin:10px 0}.res{max-height:none;margin-top:10px}.bar{position:sticky;bottom:8px;z-index:500}}
+</style>
+<main id="vGame" class="game hide">
+  <figure class="photo" id="photoBox"><img id="photo" alt=""><div class="ph" id="photoPh">Laddar bild…</div></figure>
+  <div class="side">
+    <div class="mapw"><div id="map"></div></div>
+    <div class="bar">
+      <div class="st"><div id="barTxt"></div><div class="dones" id="dones"></div></div>
+      <button class="pri hide" id="lockBtn" disabled>Lås gissning</button>
+      <button class="hide" id="revealBtn">Avslöja nu</button>
+      <button class="gold hide" id="nextBtn">Nästa bild</button>
+    </div>
+    <section class="res hide" id="res"><h3 id="resTitle"></h3><ol id="resList"></ol></section>
+  </div>
+</main>
+<div class="verdict hide" id="verdict"><b id="vdBig"></b><span id="vdSmall"></span></div>
+<div class="lbx hide" id="lightbox"><img id="lbImg" alt=""></div>
+
+<style>
+.end h2{font-size:clamp(36px,7vw,60px);margin-bottom:6px}
+.stand{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px}
+.stand li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px}
+.stand .n{font:800 24px Rubik,sans-serif;color:var(--mute)}
+.stand li:first-child .n{color:var(--gold)}
+.stand b{font-size:18px}.stand small{display:block;color:var(--mute)}
+.stand .vd{font:800 18px Rubik,sans-serif;text-align:right;white-space:nowrap}
+</style>
+<main id="vEnd" class="wrap end hide">
+  <h2 id="endTitle">Slutresultat</h2>
+  <p class="note" id="endSub"></p>
+  <ol class="stand" id="stand"></ol>
+  <div class="row"><button class="pri hide" id="againBtn">Nytt spel med samma gäng</button><button id="leaveBtn">Lämna</button></div>
+</main>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>
+{
+/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","iter":150000,"check":"dbTEi0eSgL5dyltnnRwAvakqYafwks2C1bNFBUDL"};
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+{const b=new URLSearchParams(location.search).get('broker');if(b&&/^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(b))BROKERS.unshift(b);}
+const DEF={far:2,missKm:100,miss:1,none:3,close:2,bullKm:2,bull:3,winFinal:4,lastFinal:4};
+const COLORS=['#ff4d2e','#ffd23f','#4fc3f7','#b388ff','#ff8a65','#80cbc4','#f48fb1','#aed581','#ffb74d','#90caf9','#e6ee9c','#ce93d8'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Math.round(n).toLocaleString('sv-SE');
+const fmtD=d=>d<1?Math.round(d*1000)+' m':d<10?d.toFixed(1).replace('.',',')+' km':nf(d)+' km';
+const hav=(a,b)=>{const r=Math.PI/180,s=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lng-a.lng)*r/2)**2;return 2*6371*Math.asin(Math.min(1,Math.sqrt(s)));};
+const score=d=>d<.5?5000:Math.round(5000*Math.exp(-d/1000));
+const wrapLng=l=>((l+540)%360)-180;
+const sips=n=>n+(n===1?' klunk':' klunkar');
+const LS={get(k,d){try{const v=localStorage.getItem('vvv:'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('vvv:'+k,JSON.stringify(v));}catch(e){}}};
+
+/* ---------- krypto ---------- */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let aes=null;
+async function deriveKey(pass){const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(CFG.salt),iterations:CFG.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function openBuf(buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},aes,u.slice(12));}
+async function seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,enc.encode(JSON.stringify(obj))));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o;}
+async function openMsg(p){try{return JSON.parse(dec.decode(await openBuf(p)));}catch(e){return null;}}
+
+/* ---------- läge ---------- */
+const H=new URLSearchParams(location.hash.slice(1));
+let PASS=H.get('k')||LS.get('pass','');
+let ROOM=(H.get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+let AMHOST=H.get('h')==='1';
+let PID=LS.get('pid',null);if(!PID){PID=Math.random().toString(36).slice(2,10);LS.set('pid',PID);}
+let NAME=LS.get('name','');
+let DATA={ids:[],places:{}},S=null,G={},mq=null,base='',offset=0,myG=null,myLocked=false,viewKey='',pubQ=Promise.resolve();
+const imgs={};
+
+function show(v){for(const id of ['vLock','vHome','vLobby','vGame','vEnd'])$(id).classList.toggle('hide',id!==v);if(v==='vGame')setTimeout(()=>map.invalidateSize(),50);}
+function setHash(){const p=new URLSearchParams();p.set('k',PASS);if(ROOM)p.set('r',ROOM);if(AMHOST)p.set('h','1');history.replaceState(null,'','#'+p.toString());}
+const joinURL=()=>location.origin+location.pathname+'#k='+encodeURIComponent(PASS)+'&r='+ROOM;
+function color(pid){const i=S?S.players.findIndex(p=>p.pid===pid):-1;return COLORS[(i<0?0:i)%COLORS.length];}
+const iPlay=()=>!AMHOST||(S&&S.players.some(p=>p.pid===PID));
+
+/* ---------- karta ---------- */
+const map=L.map('map',{worldCopyJump:true,minZoom:2,zoomControl:true,attributionControl:true}).setView([35,12],2);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+const mk=(lat,lng,c,label,act)=>L.marker([lat,lng],{interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],iconAnchor:act?[11,11]:[8,8],html:`<div class="mk${act?' act':''}"><i style="background:${c}"></i>${label?`<span>${esc(label)}</span>`:''}</div>`})});
+map.on('click',e=>{
+  if(!S||S.phase!=='guess'||!iPlay())return;
+  myG={r:S.ri,lat:e.latlng.lat,lng:wrapLng(e.latlng.lng)};myLocked=false;drawGuessLayer();renderBar();
+});
+function drawGuessLayer(){layer.clearLayers();if(myG&&S&&myG.r===S.ri)mk(myG.lat,myG.lng,color(PID),myLocked?'Låst':'Din gissning').addTo(layer);}
+function drawReveal(){
+  layer.clearLayers();const a=S.actual;if(!a)return;const pts=[[a.lat,a.lng]];
+  for(const r of S.results||[]){if(r.none)continue;let lng=r.lng;while(lng-a.lng>180)lng-=360;while(a.lng-lng>180)lng+=360;
+    L.polyline([[r.lat,lng],[a.lat,a.lng]],{color:color(r.pid),weight:3,dashArray:'6 6',interactive:false}).addTo(layer);
+    mk(r.lat,lng,color(r.pid),r.name).addTo(layer);pts.push([r.lat,lng]);}
+  mk(a.lat,a.lng,'#0b1d25',a.name||'Här',true).addTo(layer);
+  map.fitBounds(L.latLngBounds(pts),{padding:[50,50],maxZoom:13});
+}
+
+/* ---------- bilder ---------- */
+async function photoURL(id){if(imgs[id])return imgs[id];const r=await fetch('img/'+id+'.bin');return imgs[id]=URL.createObjectURL(new Blob([await openBuf(await r.arrayBuffer())],{type:'image/jpeg'}));}
+let photoShown='';
+async function setPhoto(id){if(photoShown===id)return;photoShown=id;$('photo').removeAttribute('src');$('photoPh').classList.remove('hide');try{const u=await photoURL(id);if(photoShown===id){$('photo').src=u;$('photoPh').classList.add('hide');}}catch(e){$('photoPh').textContent='Bilden kunde inte laddas.';}}
+$('photoBox').onclick=()=>{if(!$('photo').src)return;$('lbImg').src=$('photo').src;$('lightbox').classList.remove('hide');};
+$('lightbox').onclick=()=>$('lightbox').classList.add('hide');
+
+/* ---------- realtid ---------- */
+async function topicBase(room){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(PASS+':'+room)));return 'varvarvi/'+[...h.slice(0,10)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+function connectAny(){return new Promise((res,rej)=>{let i=0;const next=()=>{if(i>=BROKERS.length)return rej(new Error('none'));const url=BROKERS[i++];const c=mqtt.connect(url,{clientId:'vvv_'+Math.random().toString(16).slice(2,10),connectTimeout:6000,reconnectPeriod:2500,keepalive:30});let ok=false;const t=setTimeout(()=>{if(!ok){c.end(true);next();}},7000);c.once('connect',()=>{ok=true;clearTimeout(t);res(c);});c.on('error',()=>{});};next();});}
+function setConn(ok){$('topInfo').dataset.off=ok?'':'1';renderTop();}
+async function startNet(){
+  base=await topicBase(ROOM);
+  try{mq=await connectAny();}catch(e){$('homeNote').textContent='Kunde inte ansluta till spelservern. Kolla nätet och försök igen.';show('vHome');return false;}
+  mq.on('offline',()=>setConn(false));mq.on('connect',()=>{setConn(true);onReconnect();});setConn(true);
+  return true;
+}
+let onReconnect=()=>{};
+
+/* ---------- värd ---------- */
+function saveHost(){LS.set('host:'+ROOM,S);LS.set('hostG:'+ROOM,G);}
+function pub(){S.v=(S.v||0)+1;S.hostNow=Date.now();saveHost();render();const snap=JSON.stringify(S);pubQ=pubQ.then(async()=>{if(mq)mq.publish(base+'/s',await seal(JSON.parse(snap)),{qos:1,retain:true});}).catch(()=>{});}
+async function hostInit(){
+  S=LS.get('host:'+ROOM,null)||{v:0,code:ROOM,phase:'lobby',players:[],kicked:[],settings:{rounds:'5',secs:60,rules:{...DEF}},order:[],ri:0,done:[],results:null,actual:null,totals:{},final:null,photo:null,endsAt:0};
+  S.settings.rules={...DEF,...S.settings.rules};G=LS.get('hostG:'+ROOM,{});
+  if(!(await startNet()))return;
+  mq.on('message',hostMsg);mq.subscribe([base+'/p/+',base+'/g/+'],{qos:1});
+  onReconnect=()=>pub();pub();setInterval(hostTick,500);
+}
+async function hostMsg(t,p){
+  if(!p||!p.length)return;const parts=t.split('/'),kind=parts[2],pid=String(parts[3]||'').slice(0,20);if(!pid)return;
+  const m=await openMsg(p);if(!m||typeof m!=='object')return;
+  if(kind==='p'){
+    if((S.kicked||[]).includes(pid))return;const name=String(m.name||'').trim().slice(0,24)||'Spelare';
+    const ex=S.players.find(x=>x.pid===pid);if(ex){if(ex.name===name)return;ex.name=name;}else{S.players.push({pid,name});S.totals[pid]=S.totals[pid]||0;}
+    pub();
+  }else if(kind==='g')takeGuess(pid,m);
+}
+function takeGuess(pid,m){
+  if(S.phase!=='guess'||m.r!==S.ri||!isFinite(m.lat)||!isFinite(m.lng)||Math.abs(m.lat)>90)return;
+  if(!S.players.some(x=>x.pid===pid))return;
+  G[pid]={r:m.r,lat:+m.lat,lng:wrapLng(+m.lng)};if(!S.done.includes(pid))S.done.push(pid);
+  if(S.players.every(x=>S.done.includes(x.pid))){pub();setTimeout(()=>{if(S.phase==='guess'&&S.players.every(x=>S.done.includes(x.pid)))reveal();},900);}else pub();
+}
+function hostTick(){if(S.phase==='guess'&&S.endsAt&&Date.now()>=S.endsAt)reveal();renderTop();}
+function beginRound(){S.phase='guess';S.done=[];S.results=null;S.actual=null;S.photo=S.order[S.ri];S.endsAt=S.settings.secs>0?Date.now()+S.settings.secs*1000:0;G={};pub();}
+function startGame(){
+  const av=DATA.ids.filter(id=>DATA.places[id]);for(let i=av.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[av[i],av[j]]=[av[j],av[i]];}
+  S.order=av.slice(0,S.settings.rounds==='all'?av.length:Math.min(+S.settings.rounds,av.length));if(!S.order.length)return;
+  S.ri=0;S.totals={};S.players.forEach(p=>S.totals[p.pid]=0);S.final=null;beginRound();
+}
+function reveal(){
+  if(S.phase!=='guess')return;const a=DATA.places[S.order[S.ri]],R=S.settings.rules;
+  const res=S.players.map(p=>{const g=G[p.pid];if(!g||g.r!==S.ri)return{pid:p.pid,name:p.name,none:true,d:null,pts:0,drink:0,give:0,tags:[]};const d=hav(g,a);return{pid:p.pid,name:p.name,lat:g.lat,lng:g.lng,d,pts:score(d),drink:0,give:0,tags:[]};});
+  const got=res.filter(x=>!x.none).sort((x,y)=>x.d-y.d);
+  for(const x of res){if(x.none){x.drink+=R.none;x.tags.push('Ingen gissning');}else if(x.d>R.missKm){x.drink+=R.miss;x.tags.push('Bom');}}
+  const bulls=got.filter(x=>x.d<=R.bullKm);bulls.forEach(x=>{x.give+=R.bull;x.tags.push('Mitt i prick');});
+  if(got.length>1){
+    const tol=d=>Math.max(.5,d*.01),b0=got[0].d,w=got[got.length-1].d;
+    if(!bulls.length)got.filter(x=>x.d-b0<=tol(b0)).forEach(x=>{x.give+=R.close;x.tags.push('Närmast');});
+    if(w-b0>tol(b0))got.filter(x=>w-x.d<=tol(w)).forEach(x=>{x.drink+=R.far;x.tags.push('Längst bort');});
+  }
+  res.forEach(x=>S.totals[x.pid]=(S.totals[x.pid]||0)+x.pts);
+  res.sort((x,y)=>(x.none?1e12:x.d)-(y.none?1e12:y.d));
+  S.results=res;S.actual={lat:a.lat,lng:a.lng,name:String(a.name||'').replace(/\s*\(uppskattat\)$/,'')};S.phase='reveal';pub();
+}
+function finish(){
+  const R=S.settings.rules,st=S.players.map(p=>({pid:p.pid,name:p.name,pts:S.totals[p.pid]||0,drink:0,give:0,tags:[]})).sort((a,b)=>b.pts-a.pts);
+  if(st.length>1){const top=st[0].pts,bot=st[st.length-1].pts;st.filter(x=>x.pts===top).forEach(x=>{x.give=R.winFinal;x.tags.push('Vinnare');});if(bot<top)st.filter(x=>x.pts===bot).forEach(x=>{x.drink=R.lastFinal;x.tags.push('Sist');});}
+  S.final=st;S.phase='end';pub();
+}
+$('startBtn').onclick=startGame;
+$('revealBtn').onclick=()=>reveal();
+$('nextBtn').onclick=()=>{if(S.ri+1<S.order.length){S.ri++;beginRound();}else finish();};
+$('againBtn').onclick=()=>{S.phase='lobby';S.order=[];S.results=null;S.actual=null;S.final=null;S.totals={};S.done=[];pub();};
+$('hostPlay').onchange=()=>{const on=$('hostPlay').value==='1';S.players=S.players.filter(p=>p.pid!==PID);if(on){S.players.unshift({pid:PID,name:NAME||'Värden'});S.totals[PID]=S.totals[PID]||0;}pub();};
+$('setRounds').onchange=()=>{S.settings.rounds=$('setRounds').value;pub();};
+$('setSecs').onchange=()=>{S.settings.secs=+$('setSecs').value;pub();};
+document.querySelectorAll('[data-r]').forEach(inp=>inp.onchange=()=>{const v=Math.max(0,Math.round(+inp.value||0));S.settings.rules[inp.dataset.r]=v;pub();});
+$('pList').onclick=async e=>{const b=e.target.closest('[data-kick]');if(!b||!AMHOST)return;const pid=b.dataset.kick;if(pid===PID){$('hostPlay').value='0';$('hostPlay').onchange();return;}S.players=S.players.filter(p=>p.pid!==pid);(S.kicked=S.kicked||[]).push(pid);pub();};
+
+/* ---------- spelare ---------- */
+async function playerInit(){
+  LS.set('joined:'+ROOM,true);
+  if(!(await startNet()))return;
+  mq.on('message',async(t,p)=>{if(t!==base+'/s'||!p||!p.length)return;const m=await openMsg(p);if(!m||typeof m!=='object'||!Array.isArray(m.players))return;if(S&&m.hostNow<S.hostNow)return;S=m;offset=m.hostNow-Date.now();render();});
+  mq.subscribe(base+'/s',{qos:1});
+  onReconnect=hello;hello();render();
+}
+async function hello(){if(mq)mq.publish(base+'/p/'+PID,await seal({name:NAME}),{qos:1,retain:true});}
+$('lockBtn').onclick=async()=>{
+  if(!myG||!S||S.phase!=='guess')return;myLocked=true;drawGuessLayer();renderBar();
+  if(AMHOST)takeGuess(PID,myG);else if(mq)mq.publish(base+'/g/'+PID,await seal(myG),{qos:1,retain:true});
+};
+
+/* ---------- rendering ---------- */
+function renderTop(){
+  if(!S){$('topInfo').textContent='';return;}
+  let t='';if(S.phase==='guess'||S.phase==='reveal')t='Bild '+(S.ri+1)+'/'+S.order.length;
+  if(S.phase==='guess'&&S.endsAt){const left=Math.max(0,Math.ceil((S.endsAt-(Date.now()+(AMHOST?0:offset)))/1000));t+=' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('topInfo').classList.toggle('low',left<=10);}
+  if($('topInfo').dataset.off)t='Återansluter…';
+  $('topInfo').textContent=t;
+}
+setInterval(()=>{if(!AMHOST)renderTop();},500);
+function renderLobby(){
+  $('lobCode').textContent=ROOM;
+  if(!$('qr').dataset.u||$('qr').dataset.u!==joinURL()){const q=qrcode(0,'M');q.addData(joinURL());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});$('qr').dataset.u=joinURL();}
+  $('pList').innerHTML=S.players.map(p=>`<li><span class="dot" style="background:${color(p.pid)}"></span>${esc(p.name)}${p.pid===PID?' (du)':''}${AMHOST?`<button data-kick="${esc(p.pid)}" aria-label="Ta bort ${esc(p.name)}">×</button>`:''}</li>`).join('');
+  const n=DATA.ids.filter(id=>DATA.places[id]).length;
+  $('lobNote').textContent=S.players.length?(AMHOST?n+' bilder har plats och kan dyka upp.':'Väntar på att värden startar…'):'Inga spelare än. Dela länken.';
+  $('hostSet').classList.toggle('hide',!AMHOST);
+  if(AMHOST){$('hostPlay').value=S.players.some(p=>p.pid===PID)?'1':'0';$('setRounds').value=String(S.settings.rounds);$('setSecs').value=String(S.settings.secs);
+    document.querySelectorAll('[data-r]').forEach(i=>{if(document.activeElement!==i)i.value=S.settings.rules[i.dataset.r];});
+    $('startBtn').disabled=!S.players.length||!n;$('startBtn').textContent=S.players.length?'Starta spelet ('+S.players.length+' spelare)':'Starta spelet';}
+  if(!AMHOST&&!S.players.some(p=>p.pid===PID))$('lobNote').textContent='Ansluter dig till spelet…';
+}
+function renderBar(){
+  const g=S.phase==='guess',me=S.players.some(p=>p.pid===PID);
+  $('lockBtn').classList.toggle('hide',!(g&&iPlay()&&me));$('lockBtn').disabled=!myG||myG.r!==S.ri||myLocked;$('lockBtn').textContent=myLocked?'Låst':'Lås gissning';
+  $('revealBtn').classList.toggle('hide',!(AMHOST&&g));
+  $('nextBtn').classList.toggle('hide',!(AMHOST&&S.phase==='reveal'));$('nextBtn').textContent=S.ri+1<S.order.length?'Nästa bild':'Se slutresultat';
+  let txt='';
+  if(g)txt=!iPlay()||!me?S.done.length+' av '+S.players.length+' har gissat':myLocked?'Låst. Väntar på de andra…':myG&&myG.r===S.ri?'Tryck Lås när du är säker.':'Tryck på kartan där du tror bilden togs.';
+  else if(S.phase==='reveal'){const mr=(S.results||[]).find(x=>x.pid===PID);txt=mr?(mr.none?'Du hann inte gissa':'Du: '+fmtD(mr.d)+' fel · '+nf(mr.pts)+' p'):'Platsen visas med svart nål';}
+  $('barTxt').textContent=txt;
+  $('dones').innerHTML=g?S.players.map(p=>`<span class="${S.done.includes(p.pid)?'ok':''}">${esc(p.name)}</span>`).join(''):'';
+}
+function verdictOf(x){if(!x)return null;if(x.drink&&x.give)return['d','Drick '+x.drink,'och dela ut '+sips(x.give)];if(x.drink)return['d','Drick '+x.drink,sips(x.drink).replace(/^\d+ /,'')+' · '+x.tags.join(', ')];if(x.give)return['g','Dela ut '+x.give,sips(x.give).replace(/^\d+ /,'')+' · '+x.tags.join(', ')];return['n','Klarade dig',''];}
+let vdKey='';
+function renderReveal(){
+  const r=S.results||[];
+  $('resTitle').textContent=(S.actual&&S.actual.name)||'Resultat';
+  $('resList').innerHTML=r.map(x=>{const v=verdictOf(x),lbl=x.drink&&x.give?'Drick '+x.drink+', dela ut '+x.give:v[1];return `<li><span class="dot" style="background:${color(x.pid)}"></span><span class="who"><b>${esc(x.name)}</b><span>${x.none?'Ingen gissning':esc(fmtD(x.d))+' · '+nf(x.pts)+' p'}${x.tags.length?' · '+esc(x.tags.join(', ')):''}</span></span><span class="vd ${v[0]}">${esc(lbl)}</span></li>`;}).join('');
+  const mine=r.find(x=>x.pid===PID),rk=S.ri+':'+S.order.join(',');
+  if(mine&&vdKey!==rk){vdKey=rk;const v=verdictOf(mine);const el=$('verdict');el.className='verdict '+v[0];$('vdBig').textContent=v[1];$('vdSmall').textContent=v[2];el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),5000);if(navigator.vibrate&&v[0]==='d')try{navigator.vibrate([120,60,120]);}catch(e){}}
+}
+function renderEnd(){
+  const st=S.final||[],me=st.find(x=>x.pid===PID),ek='end:'+S.order.join(',');
+  if(me&&vdKey!==ek){vdKey=ek;const el=$('verdict');const d=me.drink,g=me.give;el.className='verdict '+(d?'d':g?'g':'n');$('vdBig').textContent=d?'Drick '+d:g?'Dela ut '+g:'Klarade dig';$('vdSmall').textContent=d?'Sist i totalen':g?'Du vann!':'';el.classList.remove('hide');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('hide'),6000);}$('endSub').textContent=st.length?'Efter '+S.order.length+' bilder':'';
+  $('stand').innerHTML=st.map((x,i)=>{const v=x.drink?['d','Drick '+x.drink]:x.give?['g','Dela ut '+x.give]:['n',''];return `<li><span class="n">${i+1}</span><span><b>${esc(x.name)}${x.pid===PID?' (du)':''}</b><small>${nf(x.pts)} poäng${x.tags.length?' · '+esc(x.tags.join(', ')):''}</small></span><span class="vd ${v[0]==='d'?'d':'g'}" style="color:${v[0]==='d'?'var(--red)':'var(--gold)'}">${esc(v[1])}</span></li>`;}).join('');
+  $('againBtn').classList.toggle('hide',!AMHOST);
+}
+function render(){
+  if(!S)return;
+  $('codeChip').textContent=(AMHOST?'Värd · ':'')+ROOM;$('codeChip').classList.remove('hide');renderTop();
+  if(S.phase!=='reveal'&&S.phase!=='end')$('verdict').classList.add('hide');
+  if(S.phase==='lobby'){show('vLobby');renderLobby();viewKey='lobby';return;}
+  if(S.phase==='end'){if(viewKey!=='end')$('verdict').classList.add('hide');show('vEnd');renderEnd();viewKey='end';return;}
+  show('vGame');if(S.photo)setPhoto(S.photo);
+  const key=S.phase+':'+S.ri+':'+S.order.length+':'+(S.order[0]||'');
+  if(key!==viewKey){viewKey=key;
+    if(S.phase==='guess'){if(!myG||myG.r!==S.ri){myG=null;myLocked=false;}map.setView([35,12],2);drawGuessLayer();$('res').classList.add('hide');}
+    else{drawReveal();}}
+  if(S.phase==='reveal'){$('res').classList.remove('hide');renderReveal();}
+  renderBar();
+}
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(joinURL());$('copyNote').textContent='Länken är kopierad.';}catch(e){$('copyNote').textContent=joinURL();}};
+$('shareBtn').onclick=async()=>{try{await navigator.share({title:'Var var vi? – drickspel',text:'Gå med i spelet, kod '+ROOM,url:joinURL()});}catch(e){$('copyBtn').onclick();}};
+$('leaveBtn').onclick=()=>{AMHOST=false;ROOM='';S=null;if(mq)mq.end(true);mq=null;setHash();homeView();};
+
+/* ---------- start ---------- */
+function ruleList(){const R=DEF;$('ruleList').innerHTML=[['d','Längst bort','dricker '+R.far],['d','Bom, mer än '+R.missKm+' km fel','dricker '+R.miss],['g','Närmast','delar ut '+R.close],['g','Mitt i prick, inom '+R.bullKm+' km','delar ut '+R.bull]].map(([c,a,b])=>`<li><b class="${c}">${esc(a)}</b>${esc(b)}</li>`).join('');}
+function homeView(){
+  ruleList();$('nameIn').value=NAME;$('joinBox').classList.toggle('hide',!ROOM);$('startBox').classList.toggle('hide',!!ROOM);
+  $('joinBtn').textContent='Gå med i spel '+ROOM;$('codeChip').classList.add('hide');$('topInfo').textContent='';show('vHome');
+}
+function takeName(){NAME=$('nameIn').value.trim().slice(0,24);if(!NAME){$('homeNote').textContent='Skriv ditt namn först.';$('nameIn').focus();return false;}LS.set('name',NAME);return true;}
+let wl=null;async function keepAwake(){try{wl=await navigator.wakeLock.request('screen');}catch(e){}}
+$('joinBtn').onclick=()=>{if(!takeName())return;AMHOST=false;setHash();keepAwake();playerInit();};
+$('codeBtn').onclick=()=>{if(!takeName())return;const c=$('codeIn').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==4){$('homeNote').textContent='Koden är fyra bokstäver.';return;}ROOM=c;AMHOST=false;setHash();keepAwake();playerInit();};
+$('hostBtn').onclick=()=>{NAME=$('nameIn').value.trim().slice(0,24);if(NAME)LS.set('name',NAME);const A='ABCDEFGHJKLMNPQRSTUVWXYZ';ROOM=Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>A[b%A.length]).join('');AMHOST=true;setHash();keepAwake();hostInit();};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mq&&wl)keepAwake();});
+async function unlock(pass){
+  PASS=pass;aes=await deriveKey(pass);await openBuf(ub64(CFG.check).buffer);
+  const r=await fetch('data.bin');const d=JSON.parse(dec.decode(await openBuf(await r.arrayBuffer())));
+  DATA={ids:Array.isArray(d.ids)?d.ids:[],places:d.places||{}};LS.set('pass',pass);
+}
+$('passBtn').onclick=async()=>{try{await unlock($('passIn').value.trim());setHash();boot2();}catch(e){$('lockNote').textContent='Fel lösenord.';}};
+function boot2(){if(ROOM&&AMHOST){hostInit();}else if(ROOM&&NAME&&H.get('r')&&LS.get('joined:'+ROOM,false)){playerInit();}else homeView();}
+(async()=>{
+  if(!window.crypto||!crypto.subtle){$('lockNote').textContent='Öppna länken via https.';show('vLock');return;}
+  if(!PASS){show('vLock');return;}
+  try{await unlock(PASS);}catch(e){show('vLock');$('lockNote').textContent='Nyckeln i länken stämmer inte.';return;}
+  boot2();
+})();
+}
+</script>
+</body>
+</html>
