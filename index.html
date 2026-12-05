@@ -62,6 +62,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
 .stat{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .pe{display:grid;gap:8px}
 .hits{display:grid;gap:4px}.hits button{min-height:40px;text-align:left;border-radius:10px;font-weight:600;font-size:14px;border-width:1.5px;border-color:var(--line)}
+.danger{border-color:var(--red)!important;color:var(--red)}
 .tog{display:flex;gap:10px;align-items:center;font-weight:600}.tog input{width:24px;min-height:24px;height:24px}
 @media(max-width:860px){#vPlace .photo{height:26dvh}#vPlace .mapw{height:48dvh;min-height:280px}#vPlace .bar{position:static}}
 </style>
@@ -75,7 +76,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
     <p class="note">Adminlänken är bara din. Kompisarna får en spelarlänk från lobbyn och kan varken se platserna eller styra spelet.</p>
   </section>
   <section id="admPlaces" class="hide">
-    <div class="stat" id="plStat"></div>
+    <div class="row" style="margin-bottom:12px"><div class="stat" id="plStat" style="margin:0"></div><button id="restoreBtn" class="hide" style="min-height:36px;font-size:14px">Återställ borttagna</button></div>
     <div class="grid" id="plGrid"></div>
     <div class="card form" style="margin-top:18px;max-width:none">
       <h3 style="font-size:22px">Spara</h3>
@@ -97,7 +98,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
       <input id="peName" maxlength="80" placeholder="Namn som visas när platsen avslöjas">
       <label class="tog"><input type="checkbox" id="peOn"> Med i spelet</label>
       <div class="row"><button id="pePrev" aria-label="Föregående bild">←</button><button class="pri" id="peSave" style="flex:1">Spara och nästa</button><button id="peNext" aria-label="Nästa bild">→</button></div>
-      <div class="row"><button id="peClear">Ta bort plats</button><button id="peBack">Alla bilder</button></div>
+      <div class="row"><button id="peClear">Ta bort plats</button><button id="peDel" class="danger">Ta bort bild</button><button id="peBack">Alla bilder</button></div>
       <p class="note" id="peNote"></p>
     </div>
   </div>
@@ -263,7 +264,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
 <script src="lib/qrcode.js"></script>
 <script>
 {
-/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","asalt":"JKUxJlAmg83H53ugRTOByg==","iter":150000,"check":"JWzWT533KLggPJ7yiRGui+1AgctxLTe3H+RsbNxw","acheck":"szlqPXgKIkDG4BS740ky+fhhQ7wbO+V3MkiNZv/v","repo":"emilleijon/vvv-party"};
+/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","asalt":"JKUxJlAmg83H53ugRTOByg==","iter":150000,"check":"obiFT/Egk1p3EKfxJQq0d6zpM/JJwJpTIBKe6Eia","acheck":"7yC8eHLny1EyHD4IlJ54hvR4GatF47/iuyYQdCi1","repo":"emilleijon/vvv-party"};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 {const b=new URLSearchParams(location.search).get('broker');if(b&&/^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(b))BROKERS.unshift(b);}
 const DEF={far:2,missKm:100,miss:1,none:3,close:2,bullKm:2,bull:3,winFinal:4,lastFinal:4};
@@ -494,8 +495,9 @@ $('leaveBtn').onclick=()=>{AMHOST=false;ROOM='';S=null;viewKey='';if(mq)mq.end(t
 
 
 /* ---------- admin: platser ---------- */
-const playIds=()=>DATA.ids.filter(id=>{const p=PL.items[id];return p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.skip;});
-function cleanPL(p){const o={ts:+(p&&p.ts)||0,items:{}};for(const id of DATA.ids){const v=p&&p.items&&p.items[id];if(!v||typeof v!=='object')continue;const it={};if(Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&Math.abs(v.lat)<=85){it.lat=v.lat;it.lng=wrapLng(v.lng);}if(v.name)it.name=String(v.name).slice(0,80);if(v.skip)it.skip=true;if(Object.keys(it).length)o.items[id]=it;}return o;}
+const visIds=()=>DATA.ids.filter(id=>!(PL.items[id]&&PL.items[id].del));
+const playIds=()=>visIds().filter(id=>{const p=PL.items[id];return p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.skip;});
+function cleanPL(p){const o={ts:+(p&&p.ts)||0,items:{}};for(const id of DATA.ids){const v=p&&p.items&&p.items[id];if(!v||typeof v!=='object')continue;const it={};if(Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&Math.abs(v.lat)<=85){it.lat=v.lat;it.lng=wrapLng(v.lng);}if(v.name)it.name=String(v.name).slice(0,80);if(v.skip)it.skip=true;if(v.del)it.del=true;if(v.gone)it.gone=true;if(Object.keys(it).length)o.items[id]=it;}return o;}
 async function loadPlaces(){let best={ts:0,items:{}};try{const r=await fetch('places.bin',{cache:'no-store'});if(r.ok){const p=JSON.parse(dec.decode(await openWith(akey,await r.arrayBuffer())));if(p&&p.items)best=p;}}catch(e){}const loc=LS.get('places',null);if(loc&&loc.items&&(+loc.ts||0)>(+best.ts||0))best=loc;PL=cleanPL(best);}
 let cloudTs=-1;
 async function adminNet(){
@@ -508,8 +510,9 @@ async function adminNet(){
 async function savePlaces(){PL.ts=Date.now();LS.set('places',PL);LS.set('plDirty',true);if(amq&&amq.connected){cloudTs=PL.ts;amq.publish(atopic,await sealWith(akey,PL),{qos:1,retain:true});}syncInfo();}
 function syncInfo(){if(!$('syncNote'))return;$('syncNote').textContent='Ändringar sparas direkt på den här enheten'+(amq&&amq.connected?' och i en krypterad molnkopia, så du kan styra från en annan enhet med adminlänken.':' (molnkopian är inte ansluten just nu).')+' '+(LS.get('plDirty',false)?'Tryck på Spara permanent när du är klar, så finns platserna kvar även om webbläsaren rensas.':'Allt är sparat permanent.');}
 function renderPlaces(){
-  const ids=DATA.ids;let set=0,off=0;for(const id of ids){const p=PL.items[id];if(p&&p.skip)off++;else if(p&&Number.isFinite(p.lat))set++;}
-  $('plStat').innerHTML=`<span class="chip">${set} med plats</span><span class="chip">${ids.length-set-off} saknar plats</span><span class="chip">${off} uteslutna</span>`;
+  const ids=visIds(),gone=DATA.ids.length-ids.length,undo=DATA.ids.filter(id=>PL.items[id]&&PL.items[id].del&&!PL.items[id].gone).length;let set=0,off=0;for(const id of ids){const p=PL.items[id];if(p&&p.skip)off++;else if(p&&Number.isFinite(p.lat))set++;}
+  $('plStat').innerHTML=`<span class="chip">${set} med plats</span><span class="chip">${ids.length-set-off} saknar plats</span><span class="chip">${off} uteslutna</span>`+(gone?`<span class="chip">${gone} borttagna</span>`:'');
+  $('restoreBtn').classList.toggle('hide',!undo);$('restoreBtn').textContent='Återställ borttagna ('+undo+')';restoreArm=0;
   $('plGrid').innerHTML=ids.map((id,i)=>{const p=PL.items[id]||{};const tag=p.skip?'<span class="tag off">Utesluten</span>':Number.isFinite(p.lat)?'<span class="tag">Klar</span>':'<span class="tag miss">Saknar plats</span>';return `<button class="tile" data-id="${esc(id)}" aria-label="Bild ${i+1}"><img data-id="${esc(id)}" alt="">${tag}<span class="tn">${esc(p.name||'')}</span></button>`;}).join('');
   syncInfo();loadThumbs();
 }
@@ -529,14 +532,23 @@ $('plGrid').onclick=e=>{const b=e.target.closest('.tile');if(b)openPlace(b.datas
 let pmap=null,pmk=null,peId=null,pePin=null;
 function openPlace(id){
   peId=id;const p=PL.items[id]||{};pePin=Number.isFinite(p.lat)?{lat:p.lat,lng:p.lng}:null;
-  $('peName').value=p.name||'';$('peOn').checked=!p.skip;$('peSearch').value='';$('peHits').innerHTML='';adminOpen=true;show('vPlace');
+  $('peName').value=p.name||'';$('peOn').checked=!p.skip;delArm=0;$('peDel').textContent='Ta bort bild';$('peSearch').value='';$('peHits').innerHTML='';adminOpen=true;show('vPlace');
   if(!pmap){pmap=L.map('peMap',{worldCopyJump:true,minZoom:2}).setView([57.7,11.97],5);L.tileLayer(TILE,TOPT).addTo(pmap);pmap.on('click',e=>{pePin={lat:e.latlng.lat,lng:wrapLng(e.latlng.lng)};drawPe();peNote();});}
   setTimeout(()=>{pmap.invalidateSize();if(pePin)pmap.setView([pePin.lat,pePin.lng],Math.max(pmap.getZoom(),13));drawPe();},60);
   $('pePhoto').removeAttribute('src');$('pePh').classList.remove('hide');photoURL(id).then(u=>{if(peId===id){$('pePhoto').src=u;$('pePh').classList.add('hide');}}).catch(()=>{});peNote();
 }
 function drawPe(){if(pmk){pmk.remove();pmk=null;}if(pePin)pmk=mk(pePin.lat,pePin.lng,'#ff4d2e','Här').addTo(pmap);}
-function peNote(){$('peNote').textContent='Bild '+(DATA.ids.indexOf(peId)+1)+' av '+DATA.ids.length+'. '+(pePin?'Tryck på kartan för att flytta nålen.':'Sök eller tryck på kartan där bilden togs.');}
-function peStep(d){const ids=DATA.ids;openPlace(ids[(ids.indexOf(peId)+d+ids.length)%ids.length]);}
+function peNote(){const v=visIds();$('peNote').textContent='Bild '+(v.indexOf(peId)+1)+' av '+v.length+'. '+(pePin?'Tryck på kartan för att flytta nålen.':'Sök eller tryck på kartan där bilden togs.');}
+function peStep(d){const ids=visIds();if(!ids.length){openAdmin('places');return;}let i=ids.indexOf(peId);if(i<0){const all=DATA.ids,j=all.indexOf(peId);for(let k=1;k<=all.length;k++){const c=all[(j+k)%all.length];if(ids.includes(c)){openPlace(c);return;}}}openPlace(ids[(i+d+ids.length)%ids.length]);}
+let delArm=0,restoreArm=0;
+$('peDel').onclick=async()=>{
+  if(Date.now()-delArm>4000){delArm=Date.now();$('peDel').textContent='Tryck igen för att ta bort';return;}
+  delArm=0;const id=peId;PL.items[id]={del:true};await savePlaces();peStep(1);$('peNote').textContent='Bilden är borttagen. '+$('peNote').textContent;
+};
+$('restoreBtn').onclick=async()=>{
+  if(Date.now()-restoreArm>4000){restoreArm=Date.now();$('restoreBtn').textContent='Tryck igen för att återställa';return;}
+  restoreArm=0;for(const id of DATA.ids){const p=PL.items[id];if(p&&p.del&&!p.gone)delete PL.items[id];}await savePlaces();renderPlaces();
+};
 $('peSave').onclick=async()=>{const it={};if(pePin){it.lat=+pePin.lat.toFixed(5);it.lng=+pePin.lng.toFixed(5);}const nm=$('peName').value.trim().slice(0,80);if(nm)it.name=nm;if(!$('peOn').checked)it.skip=true;if(Object.keys(it).length)PL.items[peId]=it;else delete PL.items[peId];await savePlaces();peStep(1);};
 $('peClear').onclick=async()=>{pePin=null;drawPe();const p=PL.items[peId];if(p){delete p.lat;delete p.lng;if(!p.name&&!p.skip)delete PL.items[peId];}await savePlaces();peNote();};
 $('pePrev').onclick=()=>peStep(-1);$('peNext').onclick=()=>peStep(1);$('peBack').onclick=()=>openAdmin('places');
@@ -553,11 +565,17 @@ $('exportBtn').onclick=async()=>{const t=JSON.stringify(PL);try{await navigator.
 $('ghSave').onclick=async()=>{
   let tok=LS.get('ghtoken','');if(!tok){const v=$('ghTok').value.trim();if(!v){$('ghTok').classList.remove('hide');$('ghTok').focus();$('ghNote').textContent='Klistra in en GitHub-token och tryck igen. Den sparas bara i den här webbläsaren.';return;}tok=v;}
   $('ghSave').disabled=true;$('ghNote').textContent='Sparar…';
-  try{const content=b64(await sealWith(akey,PL)),hd={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};let ok=0;
+  try{const hd={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};let ok=0,removed=0;
+    for(const id of DATA.ids){const p=PL.items[id];if(!p||!p.del||p.gone)continue;let done=false;
+      for(const br of ['gh-pages','main']){const u='https://api.github.com/repos/'+CFG.repo+'/contents/img/'+id+'.bin';const g=await fetch(u+'?ref='+br,{headers:hd,cache:'no-store'});if(g.status===401||g.status===403)throw new Error('auth');if(g.status===404){done=true;continue;}if(!g.ok)continue;
+        const r=await fetch(u,{method:'DELETE',headers:hd,body:JSON.stringify({message:'Ta bort bild',sha:(await g.json()).sha,branch:br})});if(r.status===401||r.status===403)throw new Error('auth');if(r.ok)done=true;}
+      if(done){p.gone=true;removed++;}}
+    if(removed){LS.set('places',PL);}
+    const content=b64(await sealWith(akey,PL));
     for(const br of ['gh-pages','main']){const u='https://api.github.com/repos/'+CFG.repo+'/contents/places.bin';const g=await fetch(u+'?ref='+br,{headers:hd,cache:'no-store'});if(g.status===401||g.status===403)throw new Error('auth');const sha=g.ok?(await g.json()).sha:undefined;
       const r=await fetch(u,{method:'PUT',headers:hd,body:JSON.stringify({message:'Uppdatera platser',content,branch:br,sha})});if(r.status===401||r.status===403)throw new Error('auth');if(r.ok)ok++;}
     if(!ok)throw new Error('ingen gren svarade');
-    LS.set('ghtoken',tok);LS.set('plDirty',false);$('ghTok').value='';$('ghTok').classList.add('hide');$('ghNote').textContent='Sparat permanent. Spelet uppdateras inom någon minut.';}
+    LS.set('ghtoken',tok);LS.set('plDirty',false);$('ghTok').value='';$('ghTok').classList.add('hide');$('ghNote').textContent='Sparat permanent'+(removed?' och '+removed+' borttagna bilder raderade från sidan':'')+'. Spelet uppdateras inom någon minut.';if(removed&&amq&&amq.connected)amq.publish(atopic,await sealWith(akey,PL),{qos:1,retain:true});if(!$('admPlaces').classList.contains('hide'))renderPlaces();}
   catch(e){if(e.message==='auth'){LS.set('ghtoken','');$('ghTok').classList.remove('hide');$('ghNote').textContent='GitHub nekade token. Den måste gälla vvv-party med Contents: read and write.';}else $('ghNote').textContent='Kunde inte spara ('+e.message+').';}
   $('ghSave').disabled=false;syncInfo();
 };
