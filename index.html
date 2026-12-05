@@ -181,7 +181,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
         <label><span>Bom dricker</span><input type="number" min="0" max="20" data-r="miss"></label>
         <label><span>Ingen gissning dricker</span><input type="number" min="0" max="20" data-r="none"></label>
         <label><span>Närmast delar ut</span><input type="number" min="0" max="20" data-r="close"></label>
-        <label><span>Mitt i prick – inom så här många km</span><input type="number" min="0" max="500" data-r="bullKm"></label>
+        <label><span>Mitt i prick – inom så här många km</span><input type="number" min="0" max="500" step="0.1" data-r="bullKm"></label>
         <label><span>Mitt i prick delar ut</span><input type="number" min="0" max="20" data-r="bull"></label>
         <label><span>Vinnaren delar ut</span><input type="number" min="0" max="20" data-r="winFinal"></label>
         <label><span>Sist i totalen dricker</span><input type="number" min="0" max="20" data-r="lastFinal"></label>
@@ -267,17 +267,17 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
 <script src="lib/qrcode.js"></script>
 <script>
 {
-/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","asalt":"JKUxJlAmg83H53ugRTOByg==","iter":150000,"check":"ZYGN5Bl+SJnnzVh5/QGJXJoQAm5zLf8o5rQWmTSC","acheck":"yrl0QSsdGQycichQq/M3vCI0b/6zn0LNF+Whz3fI","repo":"emilleijon/vvv-party"};
+/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","asalt":"JKUxJlAmg83H53ugRTOByg==","iter":150000,"check":"fTVxNwntcjGf22qdidJqZXS4dSZ4ep5M7IwsZeu3","acheck":"EQSBLvN7rmMQ5palZMWs/qPXTZhdN+wrWWAUDpsF","repo":"emilleijon/vvv-party"};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 {const b=new URLSearchParams(location.search).get('broker');if(b&&/^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(b))BROKERS.unshift(b);}
-const DEF={far:2,missKm:100,miss:1,none:3,close:2,bullKm:2,bull:3,winFinal:4,lastFinal:4};
+const DEF={far:2,missKm:100,miss:1,none:3,close:2,bullKm:0.5,bull:3,winFinal:4,lastFinal:4};
 const COLORS=['#ff4d2e','#ffd23f','#4fc3f7','#b388ff','#ff8a65','#80cbc4','#f48fb1','#aed581','#ffb74d','#90caf9','#e6ee9c','#ce93d8'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=n=>Math.round(n).toLocaleString('sv-SE');
 const fmtD=d=>d<1?Math.round(d*1000)+' m':d<10?d.toFixed(1).replace('.',',')+' km':nf(d)+' km';
 const hav=(a,b)=>{const r=Math.PI/180,s=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lng-a.lng)*r/2)**2;return 2*6371*Math.asin(Math.min(1,Math.sqrt(s)));};
-const score=d=>d<.5?5000:Math.round(5000*Math.exp(-d/1000));
+const score=d=>d<.05?5000:Math.round(5000*Math.exp(-d/25));
 const wrapLng=l=>((l+540)%360)-180;
 const sips=n=>n+(n===1?' klunk':' klunkar');
 const LS={get(k,d){try{const v=localStorage.getItem('vvv:'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('vvv:'+k,JSON.stringify(v));}catch(e){}}};
@@ -427,7 +427,7 @@ $('againBtn').onclick=()=>{S.phase='lobby';S.order=[];S.results=null;S.actual=nu
 $('hostPlay').onchange=()=>{const on=$('hostPlay').value==='1';S.players=S.players.filter(p=>p.pid!==PID);if(on){S.players.unshift({pid:PID,name:NAME||'Värden'});S.totals[PID]=S.totals[PID]||0;}pub();};
 $('setRounds').onchange=()=>{S.settings.rounds=$('setRounds').value;pub();};
 $('setSecs').onchange=()=>{S.settings.secs=+$('setSecs').value;pub();};
-document.querySelectorAll('[data-r]').forEach(inp=>inp.onchange=()=>{const v=Math.max(0,Math.round(+inp.value||0));S.settings.rules[inp.dataset.r]=v;pub();});
+document.querySelectorAll('[data-r]').forEach(inp=>inp.onchange=()=>{const v=Math.max(0,Math.round((+inp.value||0)*10)/10);S.settings.rules[inp.dataset.r]=v;pub();});
 $('pList').onclick=async e=>{const b=e.target.closest('[data-kick]');if(!b||!AMHOST)return;const pid=b.dataset.kick;if(pid===PID){$('hostPlay').value='0';$('hostPlay').onchange();return;}S.players=S.players.filter(p=>p.pid!==pid);(S.kicked=S.kicked||[]).push(pid);pub();};
 
 /* ---------- spelare ---------- */
@@ -597,7 +597,7 @@ $('ghSave').onclick=async()=>{
   $('ghSave').disabled=false;syncInfo();
 };
 /* ---------- start ---------- */
-function ruleList(){const R=DEF;$('ruleList').innerHTML=[['d','Längst bort','dricker '+R.far],['d','Bom, mer än '+R.missKm+' km fel','dricker '+R.miss],['g','Närmast','delar ut '+R.close],['g','Mitt i prick, inom '+R.bullKm+' km','delar ut '+R.bull]].map(([c,a,b])=>`<li><b class="${c}">${esc(a)}</b>${esc(b)}</li>`).join('');}
+function ruleList(){const R=DEF;$('ruleList').innerHTML=[['d','Längst bort','dricker '+R.far],['d','Bom, mer än '+R.missKm+' km fel','dricker '+R.miss],['g','Närmast','delar ut '+R.close],['g','Mitt i prick, inom '+String(R.bullKm).replace('.',',')+' km','delar ut '+R.bull]].map(([c,a,b])=>`<li><b class="${c}">${esc(a)}</b>${esc(b)}</li>`).join('');}
 function homeView(){
   ruleList();$('hostBtn').classList.add('hide');$('nameIn').value=NAME;$('joinBox').classList.toggle('hide',!ROOM);$('startBox').classList.toggle('hide',!!ROOM);
   $('joinBtn').textContent='Gå med i spel '+ROOM;$('codeChip').classList.add('hide');$('topInfo').textContent='';show('vHome');
