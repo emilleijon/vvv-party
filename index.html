@@ -46,7 +46,62 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
   <span class="chip hide" id="codeChip"></span>
   <span class="sp"></span>
   <span id="topInfo"></span>
+  <button id="admBtn" class="hide" style="min-height:38px;padding:0 14px;font-size:14px">Admin</button>
 </header>
+
+<style>
+.tabs{display:flex;gap:6px}.tabs button{min-height:42px}.tabs button.on{background:var(--ink);color:var(--bg)}
+.ahead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.ahead h2{font-size:clamp(30px,5vw,44px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tile{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;padding:0;border:2px solid var(--line);background:#050c10;min-height:0}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .tag{position:absolute;top:8px;left:8px;font:700 12px Inter;padding:2px 8px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.tile .tag.miss{background:var(--red);color:#fff}.tile .tag.off{background:#5b6b70;color:#fff}
+.tile .tn{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;font-size:13px;color:#fff;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.75));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pe{display:grid;gap:8px}
+.hits{display:grid;gap:4px}.hits button{min-height:40px;text-align:left;border-radius:10px;font-weight:600;font-size:14px;border-width:1.5px;border-color:var(--line)}
+.tog{display:flex;gap:10px;align-items:center;font-weight:600}.tog input{width:24px;min-height:24px;height:24px}
+@media(max-width:860px){#vPlace .photo{height:26dvh}#vPlace .mapw{height:48dvh;min-height:280px}#vPlace .bar{position:static}}
+</style>
+<main id="vAdmin" class="wrap hide">
+  <div class="ahead"><h2>Adminpanel</h2><div class="tabs"><button id="tabGame" class="on">Spel</button><button id="tabPlaces">Platser</button></div></div>
+  <section id="admGame" class="card form">
+    <p id="admGameTxt">Starta ett spel och visa koden för gänget. Du styr rundorna härifrån.</p>
+    <input id="admName" maxlength="24" placeholder="Ditt namn (om du spelar själv)">
+    <button class="pri" id="admHost">Starta nytt spel</button>
+    <button id="admResume" class="hide">Tillbaka till spelet</button>
+    <p class="note">Adminlänken är bara din. Kompisarna får en spelarlänk från lobbyn och kan varken se platserna eller styra spelet.</p>
+  </section>
+  <section id="admPlaces" class="hide">
+    <div class="stat" id="plStat"></div>
+    <div class="grid" id="plGrid"></div>
+    <div class="card form" style="margin-top:18px;max-width:none">
+      <h3 style="font-size:22px">Spara</h3>
+      <p class="note" id="syncNote"></p>
+      <div class="row"><button id="ghSave">Spara permanent till GitHub</button><button id="exportBtn">Kopiera export</button></div>
+      <input id="ghTok" type="password" class="hide" autocomplete="off" placeholder="Klistra in GitHub-token (fine-grained, bara vvv-party, Contents: read and write)">
+      <p class="note" id="ghNote"></p>
+    </div>
+  </section>
+</main>
+
+<main id="vPlace" class="game hide">
+  <figure class="photo" id="pePhotoBox"><img id="pePhoto" alt=""><div class="ph" id="pePh">Laddar bild…</div></figure>
+  <div class="side">
+    <div class="mapw"><div id="peMap" style="position:absolute;inset:0;background:#aad3df"></div></div>
+    <div class="bar pe">
+      <div class="row"><input id="peSearch" placeholder="Sök plats, t.ex. Slottsskogen" style="flex:1" enterkeyhint="search"><button id="peGo">Sök</button></div>
+      <div class="hits" id="peHits"></div>
+      <input id="peName" maxlength="80" placeholder="Namn som visas när platsen avslöjas">
+      <label class="tog"><input type="checkbox" id="peOn"> Med i spelet</label>
+      <div class="row"><button id="pePrev" aria-label="Föregående bild">←</button><button class="pri" id="peSave" style="flex:1">Spara och nästa</button><button id="peNext" aria-label="Nästa bild">→</button></div>
+      <div class="row"><button id="peClear">Ta bort plats</button><button id="peBack">Alla bilder</button></div>
+      <p class="note" id="peNote"></p>
+    </div>
+  </div>
+</main>
 
 <style>
 .hero{display:grid;gap:22px}
@@ -177,7 +232,9 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
       <div class="st"><div id="barTxt"></div><div class="dones" id="dones"></div></div>
       <button class="pri hide" id="lockBtn" disabled>Lås gissning</button>
       <button class="hide" id="revealBtn">Avslöja nu</button>
+      <button class="hide" id="skipBtn">Hoppa över</button>
       <button class="gold hide" id="nextBtn">Nästa bild</button>
+      <button class="hide" id="endBtn">Avsluta</button>
     </div>
     <section class="res hide" id="res"><h3 id="resTitle"></h3><ol id="resList"></ol></section>
   </div>
@@ -206,7 +263,7 @@ input,select{font:16px Inter,system-ui,sans-serif;min-height:48px;padding:0 14px
 <script src="lib/qrcode.js"></script>
 <script>
 {
-/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","iter":150000,"check":"dbTEi0eSgL5dyltnnRwAvakqYafwks2C1bNFBUDL"};
+/*CFG*/const CFG={"salt":"sZV7HkjkeUEKWzzZmLME8A==","asalt":"JKUxJlAmg83H53ugRTOByg==","iter":150000,"check":"JWzWT533KLggPJ7yiRGui+1AgctxLTe3H+RsbNxw","acheck":"szlqPXgKIkDG4BS740ky+fhhQ7wbO+V3MkiNZv/v","repo":"emilleijon/vvv-party"};
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 {const b=new URLSearchParams(location.search).get('broker');if(b&&/^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(b))BROKERS.unshift(b);}
 const DEF={far:2,missKm:100,miss:1,none:3,close:2,bullKm:2,bull:3,winFinal:4,lastFinal:4};
@@ -229,26 +286,33 @@ async function deriveKey(pass){const base=await crypto.subtle.importKey('raw',en
 async function openBuf(buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},aes,u.slice(12));}
 async function seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,enc.encode(JSON.stringify(obj))));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o;}
 async function openMsg(p){try{return JSON.parse(dec.decode(await openBuf(p)));}catch(e){return null;}}
+let akey=null;
+async function deriveWith(pass,salt){const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(salt),iterations:CFG.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function openWith(k,buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},k,u.slice(12));}
+async function sealWith(k,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(obj))));const o=new Uint8Array(12+ct.length);o.set(iv);o.set(ct,12);return o;}
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);};
 
 /* ---------- läge ---------- */
 const H=new URLSearchParams(location.hash.slice(1));
 let PASS=H.get('k')||LS.get('pass','');
 let ROOM=(H.get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
 let AMHOST=H.get('h')==='1';
+let APASS=H.get('a')||LS.get('apass',''),ADMIN=false,PL={ts:0,items:{}},adminOpen=false,amq=null,atopic='',tickId=0;
 let PID=LS.get('pid',null);if(!PID){PID=Math.random().toString(36).slice(2,10);LS.set('pid',PID);}
 let NAME=LS.get('name','');
 let DATA={ids:[],places:{}},S=null,G={},mq=null,base='',offset=0,myG=null,myLocked=false,viewKey='',pubQ=Promise.resolve();
 const imgs={};
 
-function show(v){for(const id of ['vLock','vHome','vLobby','vGame','vEnd'])$(id).classList.toggle('hide',id!==v);if(v==='vGame')setTimeout(()=>map.invalidateSize(),50);}
-function setHash(){const p=new URLSearchParams();p.set('k',PASS);if(ROOM)p.set('r',ROOM);if(AMHOST)p.set('h','1');history.replaceState(null,'','#'+p.toString());}
+function show(v){for(const id of ['vLock','vHome','vLobby','vGame','vEnd','vAdmin','vPlace'])$(id).classList.toggle('hide',id!==v);if(v==='vGame')setTimeout(()=>map.invalidateSize(),50);$('admBtn').classList.toggle('hide',!ADMIN||v==='vAdmin'||v==='vPlace');}
+function setHash(){const p=new URLSearchParams();p.set('k',PASS);if(ROOM)p.set('r',ROOM);if(AMHOST)p.set('h','1');if(ADMIN)p.set('a',APASS);history.replaceState(null,'','#'+p.toString());}
 const joinURL=()=>location.origin+location.pathname+'#k='+encodeURIComponent(PASS)+'&r='+ROOM;
 function color(pid){const i=S?S.players.findIndex(p=>p.pid===pid):-1;return COLORS[(i<0?0:i)%COLORS.length];}
 const iPlay=()=>!AMHOST||(S&&S.players.some(p=>p.pid===PID));
 
 /* ---------- karta ---------- */
 const map=L.map('map',{worldCopyJump:true,minZoom:2,zoomControl:true,attributionControl:true}).setView([35,12],2);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',TOPT={subdomains:'abcd',maxZoom:19,attribution:'&copy; OpenStreetMap &copy; CARTO'};
+L.tileLayer(TILE,TOPT).addTo(map);
 const layer=L.layerGroup().addTo(map);
 const mk=(lat,lng,c,label,act)=>L.marker([lat,lng],{interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],iconAnchor:act?[11,11]:[8,8],html:`<div class="mk${act?' act':''}"><i style="background:${c}"></i>${label?`<span>${esc(label)}</span>`:''}</div>`})});
 map.on('click',e=>{
@@ -292,7 +356,7 @@ async function hostInit(){
   S.settings.rules={...DEF,...S.settings.rules};G=LS.get('hostG:'+ROOM,{});
   if(!(await startNet()))return;
   mq.on('message',hostMsg);mq.subscribe([base+'/p/+',base+'/g/+'],{qos:1});
-  onReconnect=()=>pub();pub();setInterval(hostTick,500);
+  onReconnect=()=>pub();pub();if(!tickId)tickId=setInterval(hostTick,500);
 }
 async function hostMsg(t,p){
   if(!p||!p.length)return;const parts=t.split('/'),kind=parts[2],pid=String(parts[3]||'').slice(0,20);if(!pid)return;
@@ -312,12 +376,12 @@ function takeGuess(pid,m){
 function hostTick(){if(S.phase==='guess'&&S.endsAt&&Date.now()>=S.endsAt)reveal();renderTop();}
 function beginRound(){S.phase='guess';S.done=[];S.results=null;S.actual=null;S.photo=S.order[S.ri];S.endsAt=S.settings.secs>0?Date.now()+S.settings.secs*1000:0;G={};pub();}
 function startGame(){
-  const av=DATA.ids.filter(id=>DATA.places[id]);for(let i=av.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[av[i],av[j]]=[av[j],av[i]];}
+  const av=playIds();for(let i=av.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[av[i],av[j]]=[av[j],av[i]];}
   S.order=av.slice(0,S.settings.rounds==='all'?av.length:Math.min(+S.settings.rounds,av.length));if(!S.order.length)return;
   S.ri=0;S.totals={};S.players.forEach(p=>S.totals[p.pid]=0);S.final=null;beginRound();
 }
 function reveal(){
-  if(S.phase!=='guess')return;const a=DATA.places[S.order[S.ri]],R=S.settings.rules;
+  if(S.phase!=='guess')return;const a=PL.items[S.order[S.ri]],R=S.settings.rules;
   const res=S.players.map(p=>{const g=G[p.pid];if(!g||g.r!==S.ri)return{pid:p.pid,name:p.name,none:true,d:null,pts:0,drink:0,give:0,tags:[]};const d=hav(g,a);return{pid:p.pid,name:p.name,lat:g.lat,lng:g.lng,d,pts:score(d),drink:0,give:0,tags:[]};});
   const got=res.filter(x=>!x.none).sort((x,y)=>x.d-y.d);
   for(const x of res){if(x.none){x.drink+=R.none;x.tags.push('Ingen gissning');}else if(x.d>R.missKm){x.drink+=R.miss;x.tags.push('Bom');}}
@@ -338,6 +402,8 @@ function finish(){
 }
 $('startBtn').onclick=startGame;
 $('revealBtn').onclick=()=>reveal();
+$('skipBtn').onclick=()=>{if(S.phase!=='guess')return;if(S.ri+1<S.order.length){S.ri++;beginRound();}else finish();};
+$('endBtn').onclick=()=>{if(S.phase==='guess'||S.phase==='reveal')finish();};
 $('nextBtn').onclick=()=>{if(S.ri+1<S.order.length){S.ri++;beginRound();}else finish();};
 $('againBtn').onclick=()=>{S.phase='lobby';S.order=[];S.results=null;S.actual=null;S.final=null;S.totals={};S.done=[];pub();};
 $('hostPlay').onchange=()=>{const on=$('hostPlay').value==='1';S.players=S.players.filter(p=>p.pid!==PID);if(on){S.players.unshift({pid:PID,name:NAME||'Värden'});S.totals[PID]=S.totals[PID]||0;}pub();};
@@ -373,7 +439,7 @@ function renderLobby(){
   $('lobCode').textContent=ROOM;
   if(!$('qr').dataset.u||$('qr').dataset.u!==joinURL()){const q=qrcode(0,'M');q.addData(joinURL());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});$('qr').dataset.u=joinURL();}
   $('pList').innerHTML=S.players.map(p=>`<li><span class="dot" style="background:${color(p.pid)}"></span>${esc(p.name)}${p.pid===PID?' (du)':''}${AMHOST?`<button data-kick="${esc(p.pid)}" aria-label="Ta bort ${esc(p.name)}">×</button>`:''}</li>`).join('');
-  const n=DATA.ids.filter(id=>DATA.places[id]).length;
+  const n=playIds().length;
   $('lobNote').textContent=S.players.length?(AMHOST?n+' bilder har plats och kan dyka upp.':'Väntar på att värden startar…'):'Inga spelare än. Dela länken.';
   $('hostSet').classList.toggle('hide',!AMHOST);
   if(AMHOST){$('hostPlay').value=S.players.some(p=>p.pid===PID)?'1':'0';$('setRounds').value=String(S.settings.rounds);$('setSecs').value=String(S.settings.secs);
@@ -384,7 +450,7 @@ function renderLobby(){
 function renderBar(){
   const g=S.phase==='guess',me=S.players.some(p=>p.pid===PID);
   $('lockBtn').classList.toggle('hide',!(g&&iPlay()&&me));$('lockBtn').disabled=!myG||myG.r!==S.ri||myLocked;$('lockBtn').textContent=myLocked?'Låst':'Lås gissning';
-  $('revealBtn').classList.toggle('hide',!(AMHOST&&g));
+  $('revealBtn').classList.toggle('hide',!(AMHOST&&g));$('skipBtn').classList.toggle('hide',!(AMHOST&&g));$('endBtn').classList.toggle('hide',!(AMHOST&&(g||S.phase==='reveal')));
   $('nextBtn').classList.toggle('hide',!(AMHOST&&S.phase==='reveal'));$('nextBtn').textContent=S.ri+1<S.order.length?'Nästa bild':'Se slutresultat';
   let txt='';
   if(g)txt=!iPlay()||!me?S.done.length+' av '+S.players.length+' har gissat':myLocked?'Låst. Väntar på de andra…':myG&&myG.r===S.ri?'Tryck Lås när du är säker.':'Tryck på kartan där du tror bilden togs.';
@@ -409,6 +475,7 @@ function renderEnd(){
 }
 function render(){
   if(!S)return;
+  if(adminOpen){renderTop();return;}
   $('codeChip').textContent=(AMHOST?'Värd · ':'')+ROOM;$('codeChip').classList.remove('hide');renderTop();
   if(S.phase!=='reveal'&&S.phase!=='end')$('verdict').classList.add('hide');
   if(S.phase==='lobby'){show('vLobby');renderLobby();viewKey='lobby';return;}
@@ -423,12 +490,81 @@ function render(){
 }
 $('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(joinURL());$('copyNote').textContent='Länken är kopierad.';}catch(e){$('copyNote').textContent=joinURL();}};
 $('shareBtn').onclick=async()=>{try{await navigator.share({title:'Var var vi? – drickspel',text:'Gå med i spelet, kod '+ROOM,url:joinURL()});}catch(e){$('copyBtn').onclick();}};
-$('leaveBtn').onclick=()=>{AMHOST=false;ROOM='';S=null;if(mq)mq.end(true);mq=null;setHash();homeView();};
+$('leaveBtn').onclick=()=>{AMHOST=false;ROOM='';S=null;viewKey='';if(mq)mq.end(true);mq=null;setHash();if(ADMIN)openAdmin('game');else homeView();};
 
+
+/* ---------- admin: platser ---------- */
+const playIds=()=>DATA.ids.filter(id=>{const p=PL.items[id];return p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&!p.skip;});
+function cleanPL(p){const o={ts:+(p&&p.ts)||0,items:{}};for(const id of DATA.ids){const v=p&&p.items&&p.items[id];if(!v||typeof v!=='object')continue;const it={};if(Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&Math.abs(v.lat)<=85){it.lat=v.lat;it.lng=wrapLng(v.lng);}if(v.name)it.name=String(v.name).slice(0,80);if(v.skip)it.skip=true;if(Object.keys(it).length)o.items[id]=it;}return o;}
+async function loadPlaces(){let best={ts:0,items:{}};try{const r=await fetch('places.bin',{cache:'no-store'});if(r.ok){const p=JSON.parse(dec.decode(await openWith(akey,await r.arrayBuffer())));if(p&&p.items)best=p;}}catch(e){}const loc=LS.get('places',null);if(loc&&loc.items&&(+loc.ts||0)>(+best.ts||0))best=loc;PL=cleanPL(best);}
+let cloudTs=-1;
+async function adminNet(){
+  if(amq)return;const h=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(APASS+':places')));atopic='varvarvi/'+[...h.slice(0,10)].map(b=>b.toString(16).padStart(2,'0')).join('')+'/pl';
+  try{amq=await connectAny();}catch(e){syncInfo();return;}
+  amq.on('message',async(t,p)=>{if(t!==atopic||!p||!p.length)return;try{const m=JSON.parse(dec.decode(await openWith(akey,p)));cloudTs=+m.ts||0;if(cloudTs>PL.ts){PL=cleanPL(m);LS.set('places',PL);if(!$('vAdmin').classList.contains('hide'))renderPlaces();}}catch(e){}});
+  amq.on('connect',syncInfo);amq.on('offline',syncInfo);amq.subscribe(atopic,{qos:1});syncInfo();
+  setTimeout(async()=>{if(PL.ts>cloudTs&&amq.connected)amq.publish(atopic,await sealWith(akey,PL),{qos:1,retain:true});},2500);
+}
+async function savePlaces(){PL.ts=Date.now();LS.set('places',PL);LS.set('plDirty',true);if(amq&&amq.connected){cloudTs=PL.ts;amq.publish(atopic,await sealWith(akey,PL),{qos:1,retain:true});}syncInfo();}
+function syncInfo(){if(!$('syncNote'))return;$('syncNote').textContent='Ändringar sparas direkt på den här enheten'+(amq&&amq.connected?' och i en krypterad molnkopia, så du kan styra från en annan enhet med adminlänken.':' (molnkopian är inte ansluten just nu).')+' '+(LS.get('plDirty',false)?'Tryck på Spara permanent när du är klar, så finns platserna kvar även om webbläsaren rensas.':'Allt är sparat permanent.');}
+function renderPlaces(){
+  const ids=DATA.ids;let set=0,off=0;for(const id of ids){const p=PL.items[id];if(p&&p.skip)off++;else if(p&&Number.isFinite(p.lat))set++;}
+  $('plStat').innerHTML=`<span class="chip">${set} med plats</span><span class="chip">${ids.length-set-off} saknar plats</span><span class="chip">${off} uteslutna</span>`;
+  $('plGrid').innerHTML=ids.map((id,i)=>{const p=PL.items[id]||{};const tag=p.skip?'<span class="tag off">Utesluten</span>':Number.isFinite(p.lat)?'<span class="tag">Klar</span>':'<span class="tag miss">Saknar plats</span>';return `<button class="tile" data-id="${esc(id)}" aria-label="Bild ${i+1}"><img data-id="${esc(id)}" alt="">${tag}<span class="tn">${esc(p.name||'')}</span></button>`;}).join('');
+  syncInfo();loadThumbs();
+}
+let thumbRun=0;async function loadThumbs(){const run=++thumbRun;for(const img of [...document.querySelectorAll('#plGrid img[data-id]')]){if(run!==thumbRun)return;try{img.src=await photoURL(img.dataset.id);}catch(e){}}}
+function openAdmin(tab){
+  adminOpen=true;show('vAdmin');$('admGame').classList.toggle('hide',tab!=='game');$('admPlaces').classList.toggle('hide',tab!=='places');
+  $('tabGame').classList.toggle('on',tab==='game');$('tabPlaces').classList.toggle('on',tab==='places');
+  $('admName').value=NAME;const live=AMHOST&&S&&mq;$('admResume').classList.toggle('hide',!live);
+  $('admGameTxt').textContent=live?'Spel '+ROOM+' pågår ('+({lobby:'lobby',guess:'gissning',reveal:'avslöjande',end:'slutresultat'}[S.phase]||'')+'). '+playIds().length+' bilder har plats.':playIds().length+' bilder har plats och är med i spelet. Starta ett spel och visa koden för gänget.';
+  $('admHost').textContent=live?'Starta ett nytt spel istället':'Starta nytt spel';$('admHost').className=live?'':'pri';
+  if(tab==='places')renderPlaces();
+}
+$('tabGame').onclick=()=>openAdmin('game');$('tabPlaces').onclick=()=>openAdmin('places');$('admBtn').onclick=()=>openAdmin('game');
+$('admResume').onclick=()=>{adminOpen=false;viewKey='';render();};
+$('admHost').onclick=()=>{NAME=$('admName').value.trim().slice(0,24);if(NAME)LS.set('name',NAME);if(!playIds().length){$('admGameTxt').textContent='Sätt plats på minst en bild under Platser först.';return;}if(mq){mq.end(true);mq=null;}S=null;viewKey='';const A='ABCDEFGHJKLMNPQRSTUVWXYZ';ROOM=Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>A[b%A.length]).join('');AMHOST=true;adminOpen=false;setHash();keepAwake();hostInit();};
+$('plGrid').onclick=e=>{const b=e.target.closest('.tile');if(b)openPlace(b.dataset.id);};
+let pmap=null,pmk=null,peId=null,pePin=null;
+function openPlace(id){
+  peId=id;const p=PL.items[id]||{};pePin=Number.isFinite(p.lat)?{lat:p.lat,lng:p.lng}:null;
+  $('peName').value=p.name||'';$('peOn').checked=!p.skip;$('peSearch').value='';$('peHits').innerHTML='';adminOpen=true;show('vPlace');
+  if(!pmap){pmap=L.map('peMap',{worldCopyJump:true,minZoom:2}).setView([57.7,11.97],5);L.tileLayer(TILE,TOPT).addTo(pmap);pmap.on('click',e=>{pePin={lat:e.latlng.lat,lng:wrapLng(e.latlng.lng)};drawPe();peNote();});}
+  setTimeout(()=>{pmap.invalidateSize();if(pePin)pmap.setView([pePin.lat,pePin.lng],Math.max(pmap.getZoom(),13));drawPe();},60);
+  $('pePhoto').removeAttribute('src');$('pePh').classList.remove('hide');photoURL(id).then(u=>{if(peId===id){$('pePhoto').src=u;$('pePh').classList.add('hide');}}).catch(()=>{});peNote();
+}
+function drawPe(){if(pmk){pmk.remove();pmk=null;}if(pePin)pmk=mk(pePin.lat,pePin.lng,'#ff4d2e','Här').addTo(pmap);}
+function peNote(){$('peNote').textContent='Bild '+(DATA.ids.indexOf(peId)+1)+' av '+DATA.ids.length+'. '+(pePin?'Tryck på kartan för att flytta nålen.':'Sök eller tryck på kartan där bilden togs.');}
+function peStep(d){const ids=DATA.ids;openPlace(ids[(ids.indexOf(peId)+d+ids.length)%ids.length]);}
+$('peSave').onclick=async()=>{const it={};if(pePin){it.lat=+pePin.lat.toFixed(5);it.lng=+pePin.lng.toFixed(5);}const nm=$('peName').value.trim().slice(0,80);if(nm)it.name=nm;if(!$('peOn').checked)it.skip=true;if(Object.keys(it).length)PL.items[peId]=it;else delete PL.items[peId];await savePlaces();peStep(1);};
+$('peClear').onclick=async()=>{pePin=null;drawPe();const p=PL.items[peId];if(p){delete p.lat;delete p.lng;if(!p.name&&!p.skip)delete PL.items[peId];}await savePlaces();peNote();};
+$('pePrev').onclick=()=>peStep(-1);$('peNext').onclick=()=>peStep(1);$('peBack').onclick=()=>openAdmin('places');
+$('pePhotoBox').onclick=()=>{if(!$('pePhoto').src)return;$('lbImg').src=$('pePhoto').src;$('lightbox').classList.remove('hide');};
+async function peSearch(){
+  const q=$('peSearch').value.trim();if(!q)return;$('peHits').innerHTML='<span class="note">Söker…</span>';
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=sv&q='+encodeURIComponent(q));const js=await r.json();
+    $('peHits').innerHTML=js.length?js.map((h,i)=>`<button data-i="${i}">${esc(h.display_name)}</button>`).join(''):'<span class="note">Inga träffar. Testa ett annat namn eller tryck direkt på kartan.</span>';
+    $('peHits').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const h=js[+b.dataset.i],lat=+h.lat,lng=+h.lon;if(!Number.isFinite(lat)||!Number.isFinite(lng))return;pmap.setView([lat,lng],15);pePin={lat,lng};drawPe();if(!$('peName').value.trim())$('peName').value=String(h.name||String(h.display_name).split(',')[0]).slice(0,80);$('peHits').innerHTML='';peNote();};
+  }catch(e){$('peHits').innerHTML='<span class="note">Sökningen svarar inte just nu. Tryck direkt på kartan.</span>';}
+}
+$('peGo').onclick=peSearch;$('peSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();peSearch();}};
+$('exportBtn').onclick=async()=>{const t=JSON.stringify(PL);try{await navigator.clipboard.writeText(t);$('ghNote').textContent='Exporten är kopierad. Klistra in den till Claude om du vill att den byggs in i spelet.';}catch(e){$('ghNote').textContent=t;}};
+$('ghSave').onclick=async()=>{
+  let tok=LS.get('ghtoken','');if(!tok){const v=$('ghTok').value.trim();if(!v){$('ghTok').classList.remove('hide');$('ghTok').focus();$('ghNote').textContent='Klistra in en GitHub-token och tryck igen. Den sparas bara i den här webbläsaren.';return;}tok=v;}
+  $('ghSave').disabled=true;$('ghNote').textContent='Sparar…';
+  try{const content=b64(await sealWith(akey,PL)),hd={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};let ok=0;
+    for(const br of ['gh-pages','main']){const u='https://api.github.com/repos/'+CFG.repo+'/contents/places.bin';const g=await fetch(u+'?ref='+br,{headers:hd,cache:'no-store'});if(g.status===401||g.status===403)throw new Error('auth');const sha=g.ok?(await g.json()).sha:undefined;
+      const r=await fetch(u,{method:'PUT',headers:hd,body:JSON.stringify({message:'Uppdatera platser',content,branch:br,sha})});if(r.status===401||r.status===403)throw new Error('auth');if(r.ok)ok++;}
+    if(!ok)throw new Error('ingen gren svarade');
+    LS.set('ghtoken',tok);LS.set('plDirty',false);$('ghTok').value='';$('ghTok').classList.add('hide');$('ghNote').textContent='Sparat permanent. Spelet uppdateras inom någon minut.';}
+  catch(e){if(e.message==='auth'){LS.set('ghtoken','');$('ghTok').classList.remove('hide');$('ghNote').textContent='GitHub nekade token. Den måste gälla vvv-party med Contents: read and write.';}else $('ghNote').textContent='Kunde inte spara ('+e.message+').';}
+  $('ghSave').disabled=false;syncInfo();
+};
 /* ---------- start ---------- */
 function ruleList(){const R=DEF;$('ruleList').innerHTML=[['d','Längst bort','dricker '+R.far],['d','Bom, mer än '+R.missKm+' km fel','dricker '+R.miss],['g','Närmast','delar ut '+R.close],['g','Mitt i prick, inom '+R.bullKm+' km','delar ut '+R.bull]].map(([c,a,b])=>`<li><b class="${c}">${esc(a)}</b>${esc(b)}</li>`).join('');}
 function homeView(){
-  ruleList();$('nameIn').value=NAME;$('joinBox').classList.toggle('hide',!ROOM);$('startBox').classList.toggle('hide',!!ROOM);
+  ruleList();$('hostBtn').classList.add('hide');$('nameIn').value=NAME;$('joinBox').classList.toggle('hide',!ROOM);$('startBox').classList.toggle('hide',!!ROOM);
   $('joinBtn').textContent='Gå med i spel '+ROOM;$('codeChip').classList.add('hide');$('topInfo').textContent='';show('vHome');
 }
 function takeName(){NAME=$('nameIn').value.trim().slice(0,24);if(!NAME){$('homeNote').textContent='Skriv ditt namn först.';$('nameIn').focus();return false;}LS.set('name',NAME);return true;}
@@ -440,10 +576,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function unlock(pass){
   PASS=pass;aes=await deriveKey(pass);await openBuf(ub64(CFG.check).buffer);
   const r=await fetch('data.bin');const d=JSON.parse(dec.decode(await openBuf(await r.arrayBuffer())));
-  DATA={ids:Array.isArray(d.ids)?d.ids:[],places:d.places||{}};LS.set('pass',pass);
+  DATA={ids:Array.isArray(d.ids)?d.ids:[]};LS.set('pass',pass);
+  if(APASS){try{akey=await deriveWith(APASS,CFG.asalt);await openWith(akey,ub64(CFG.acheck).buffer);ADMIN=true;LS.set('apass',APASS);await loadPlaces();}catch(e){ADMIN=false;APASS='';LS.set('apass','');}}
 }
 $('passBtn').onclick=async()=>{try{await unlock($('passIn').value.trim());setHash();boot2();}catch(e){$('lockNote').textContent='Fel lösenord.';}};
-function boot2(){if(ROOM&&AMHOST){hostInit();}else if(ROOM&&NAME&&H.get('r')&&LS.get('joined:'+ROOM,false)){playerInit();}else homeView();}
+function boot2(){if(ADMIN)adminNet();if(ROOM&&AMHOST&&ADMIN){hostInit();}else if(ROOM&&NAME&&H.get('r')&&!AMHOST&&LS.get('joined:'+ROOM,false)){playerInit();}else if(ADMIN){AMHOST=false;setHash();openAdmin('game');}else homeView();}
 (async()=>{
   if(!window.crypto||!crypto.subtle){$('lockNote').textContent='Öppna länken via https.';show('vLock');return;}
   if(!PASS){show('vLock');return;}
