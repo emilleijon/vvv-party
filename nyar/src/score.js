@@ -25,7 +25,7 @@ export function score(c, part, set) {
   } else if (it.t === 'bluff' || it.t === 'write' || it.t === 'draw') {
     const ch = c.choices || Object.entries(A).map(([p, a]) => ({ id: p, v: a.v, by: [p] }));
     out.choices = ch.map(x => ({ id: x.id, v: x.v, by: x.by, truth: x.truth, votes: Object.keys(c.votes).filter(p => c.votes[p] === x.id) })).sort((a, b) => b.votes.length - a.votes.length);
-    if (it.t === 'bluff') { out.a = it.a; for (const x of out.choices) { if (x.truth) x.votes.forEach(p => { const r = row(p); if (r) { r.pts += 500; r.ok = true; } }); else x.by.forEach(p => { const r = row(p); if (r) { r.pts += 250 * x.votes.length; r.fool = (r.fool || 0) + x.votes.length; } }); } for (const r of rows) r.pts = Math.min(1000, r.pts); }
+    if (it.t === 'bluff') { out.a = (out.choices.find(x => x.truth) || { v: it.a }).v; for (const x of out.choices) { if (x.truth) x.votes.forEach(p => { const r = row(p); if (r) { r.pts += 500; r.ok = true; } }); else x.by.forEach(p => { const r = row(p); if (r) { r.pts += 250 * x.votes.length; r.fool = (r.fool || 0) + x.votes.length; } }); } for (const r of rows) r.pts = Math.min(1000, r.pts); }
     else for (const x of out.choices) x.by.forEach(p => { const r = row(p); if (r) { r.n = x.votes.length; r.pts = Math.min(1000, 100 + 250 * x.votes.length); } });
   } else {
     for (const r of rows) if (A[r.pid]) r.v = A[r.pid].v;

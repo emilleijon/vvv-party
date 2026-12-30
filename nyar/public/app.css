@@ -21,6 +21,12 @@ input::placeholder,textarea::placeholder{color:#7a7062;opacity:1}
 .pill{display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;color:var(--ink);font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .pill.dim{opacity:.38}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
+/* segment: ljus ruta med rubrik på spelets färg */
+.seg{background:var(--cream);color:var(--ink);--on:#17130e;--off:#fff6e4;--mute:#655b4c;--soft:rgba(23,19,14,.08);border-radius:22px;padding:14px 16px 16px;display:grid;gap:12px}
+.seg>h3,.verd>h3{font:700 15px/1.3 Fig,sans-serif;color:var(--mute)}.verd>h3{color:inherit;opacity:.8}
+.ans{background:var(--ink);color:var(--cream);border-radius:14px;padding:10px 14px}.ans .dela{font-size:26px}
+.lie{background:var(--soft);border-radius:14px;padding:10px 14px;display:grid;gap:6px}
+.stand .p small{text-align:right}
 /* tidskulan: rullar mot tolvslaget */
 .ball{position:relative;height:30px}
 .ball i{position:absolute;left:0;right:0;top:13px;height:4px;border-radius:4px;background:var(--soft)}

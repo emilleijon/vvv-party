@@ -62,14 +62,14 @@ function mkMap(el, view = [[52, 10], 3], sw = true) {
   let lay; const use = k => { if (lay) m.removeLayer(lay); let ok = 0, bad = 0; lay = L.tileLayer(...BASES[k]); lay.on('tileload', () => { if (!ok++) LS.set('base', k); }); lay.on('tileerror', () => { if (!ok && ++bad >= 4 && k + 1 < BASES.length) use(k + 1); }); lay.addTo(m).bringToBack(); };
   use(Math.min(+LS.get('base', 0) || 0, 2));
   if (sw) { const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' }); const C = L.Control.extend({ onAdd() { const b = L.DomUtil.create('button', 'mapsw'); b.type = 'button'; b.textContent = 'Satellit'; L.DomEvent.disableClickPropagation(b); b.onclick = () => { const on = m.hasLayer(sat); on ? m.removeLayer(sat) : sat.addTo(m); b.textContent = on ? 'Satellit' : 'Karta'; }; return b; } }); new C({ position: 'topright' }).addTo(m); }
-  setTimeout(() => m.invalidateSize(), 60); return m;
+  setTimeout(() => m._mapPane && m.invalidateSize(), 60); return m;
 }
 const pin = (lat, lng, c, label, act) => L.marker([lat, lng], { interactive: false, zIndexOffset: act ? 1000 : 0, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: act ? [13, 13] : [9, 9], html: `<div class="mk${act ? ' act' : ''}"><i style="${act ? '' : 'background:' + c}"></i>${label ? `<span>${esc(label)}</span>` : ''}</div>` }) });
 const wrapLng = l => ((l + 540) % 360 + 360) % 360 - 180;
 function geoReveal(el, res) {
   const m = mkMap(el, undefined, false), a = res.a, pts = [[a.lat, a.lng]];
   for (const r of res.rows) { if (r.lat == null) continue; let g = r.lng; while (g - a.lng > 180) g -= 360; while (a.lng - g > 180) g += 360; const p = P(r.pid); L.polyline([[r.lat, g], [a.lat, a.lng]], { color: '#17130e', weight: 3, dashArray: '4 7', interactive: false }).addTo(m); pin(r.lat, g, p.color, p.name).addTo(m); pts.push([r.lat, g]); }
-  pin(a.lat, a.lng, '', a.name || 'Här', true).addTo(m); setTimeout(() => { m.invalidateSize(); m.fitBounds(pts, { padding: [46, 46], maxZoom: 14 }); }, 90); return m;
+  pin(a.lat, a.lng, '', a.name || 'Här', true).addTo(m); setTimeout(() => { if (!m._mapPane) return; m.invalidateSize(); m.fitBounds(pts, { animate: false, padding: [46, 46], maxZoom: 14 }); }, 90); return m;
 }
 
 /* ---------- ritningar ---------- */

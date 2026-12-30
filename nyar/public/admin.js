@@ -66,7 +66,7 @@ function svar(r, it) {
 }
 let am = null, lastH = ''; const put = h => {
   if (h === lastH && v.childElementCount) return; lastH = h; const y = scrollY; am?.remove(); am = null; v.innerHTML = h; scrollTo(0, y); const r = S.round, it = r && I(S.iid);
-  if ($('#am')) { am = mkMap($('#am'), undefined, false); const pts = Object.entries(S.ans).filter(([, a]) => a.lat != null).map(([p, a]) => { pin(a.lat, a.lng, P(p).color, P(p).name).addTo(am); return [a.lat, a.lng]; }); if (it && (facit || r.phase === 'reveal')) { pin(it.lat, it.lng, '', it.name || 'Rätt plats', true).addTo(am); pts.push([it.lat, it.lng]); } const m = am; setTimeout(() => { if (m !== am) return; m.invalidateSize(); m.fitBounds(pts, { padding: [40, 40], maxZoom: 13 }); }, 90); }
+  if ($('#am')) { am = mkMap($('#am'), undefined, false); const pts = Object.entries(S.ans).filter(([, a]) => a.lat != null).map(([p, a]) => { pin(a.lat, a.lng, P(p).color, P(p).name).addTo(am); return [a.lat, a.lng]; }); if (it && (facit || r.phase === 'reveal')) { pin(it.lat, it.lng, '', it.name || 'Rätt plats', true).addTo(am); pts.push([it.lat, it.lng]); } const m = am; setTimeout(() => { if (m !== am) return; m.invalidateSize(); m.fitBounds(pts, { animate: false, padding: [40, 40], maxZoom: 13 }); }, 90); }
   if (r?.t === 'draw' && $('canvas.ritad', v)) mountDrawings(v, r.phase === 'reveal' ? r.res.choices : r.choices);
 };
 function prog() {

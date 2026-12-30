@@ -7,6 +7,7 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 const sha = async s => crypto.subtle.digest('SHA-256', te.encode(s));
 const rid = (n = 8) => { const A = 'abcdefghjkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map(b => A[b % A.length]).join(''); };
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const cap = s => typeof s === 'string' && s ? s[0].toLocaleUpperCase('sv') + s.slice(1) : s;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => clip(s, 200).toLowerCase().replace(/^(en|ett|a|an|the) /, '').replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -88,7 +89,7 @@ export class Party extends DurableObject {
     const d = JSON.parse(td.decode(await this.unseal('seed.bin')));
     const gone = new Set(this.L.gone);
     for (const g of d.games) if (!gone.has(g.id) && !this.L.games.some(x => x.id === g.id)) this.L.games.push(g);
-    for (const it of d.items) if (!gone.has(it.id) && !gone.has(it.g) && !this.L.items[it.id]?.ed) this.L.items[it.id] = it;
+    for (const it of d.items) if (!gone.has(it.id) && !gone.has(it.g) && !this.L.items[it.id]?.ed) { const old = this.L.items[it.id]; this.L.items[it.id] = old ? { ...it, o: old.o } : it; }
     this.L.seedV = SEED_V; await this.saveL();
   }
 
@@ -224,7 +225,7 @@ export class Party extends DurableObject {
       for (const d of it.decoys || []) if (ch.length < 4 && !by.has(norm(d))) ch.push({ v: d, by: [] });
     } else ch = Object.entries(c.ans).map(([p, a]) => ({ v: a.v, by: [p] }));
     if (it.t === 'draw') for (const a of Object.values(c.ans)) a.v = 1; // teckningarna ligger nu i choices
-    c.choices = shuffle(ch).map(x => ({ id: rid(5), ...x }));
+    c.choices = shuffle(ch).map(x => ({ id: rid(5), ...x, v: cap(x.v) }));
     c.votes = {};
     if (it.t !== 'bluff' && c.choices.length < 2) return this.reveal();
     c.forced = 0; c.phase = 'vote'; c.start = Date.now(); c.dur = VSECS[it.t] * 1000; c.ends = c.start + c.dur; await this.arm();
@@ -236,7 +237,7 @@ export class Party extends DurableObject {
     c.res = score(c, part, S.set);
     c.phase = 'reveal'; c.choices = null;
     S.hist.push({ rid: c.rid, iid: c.iid, gid: c.game.id, title: c.game.title, q: clip(c.it.q || c.game.title, 60), pts: Object.fromEntries(c.res.rows.map(r => [r.pid, r.pts])) });
-    c.res.before = Object.fromEntries(before.map(p => [p.id, p.rank]));
+    if (before.some(p => p.pts)) c.res.before = Object.fromEntries(before.map(p => [p.id, p.rank]));
   }
   table() {
     const tot = {}; for (const h of this.S.hist) for (const [p, v] of Object.entries(h.pts)) tot[p] = (tot[p] || 0) + v;
