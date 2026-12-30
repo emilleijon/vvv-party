@@ -368,7 +368,9 @@ export class Party extends DurableObject {
       if (a.role === 'tv') { o.code = S.code; o.tv = 1; }
       if (a.role === 'admin') {
         const nx = S.gid && this.nextIn(S.gid);
-        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, vote: c ? VOTE.has(c.it.t) : false, tvs: this.socks().filter(([, x]) => x.role === 'tv').length });
+        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, vote: c ? VOTE.has(c.it.t) : false,
+          ans: c && S.scene === 'round' ? Object.fromEntries(Object.entries(c.ans).map(([p, x]) => [p, c.it.t === 'draw' ? { v: 1 } : { v: x.v, lat: x.lat, lng: x.lng }])) : {},
+          ch: c?.choices && S.scene === 'round' ? c.choices.map(x => ({ id: x.id, by: x.by, truth: x.truth, votes: Object.keys(c.votes).filter(p => c.votes[p] === x.id) })) : null, tvs: this.socks().filter(([, x]) => x.role === 'tv').length });
       }
       if (a.pid || a.role) this.send(w, o);
     }

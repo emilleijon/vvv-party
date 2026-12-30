@@ -41,7 +41,7 @@ input::placeholder,textarea::placeholder{color:#7a7062;opacity:1}
 .photo{width:100%;border-radius:18px;background:#0b0907;object-fit:contain;display:block;cursor:zoom-in}
 canvas.ritad{width:100%;aspect-ratio:1;background:var(--cream);border-radius:16px;display:block}
 .map{background:#aad3df;border-radius:18px;overflow:hidden;z-index:0;isolation:isolate}
-.mk{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.mk{width:max-content;display:flex;align-items:center;gap:5px;white-space:nowrap}
 .mk i{width:18px;height:18px;border-radius:50%;border:3px solid #17130e;flex:none}
 .mk span{font:700 13px Fig;color:#17130e;background:rgba(255,246,228,.94);padding:1px 7px;border-radius:7px}
 .mk.act i{width:26px;height:26px;background:#17130e;border:5px solid #ffc93c}

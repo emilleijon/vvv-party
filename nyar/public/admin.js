@@ -44,15 +44,31 @@ $('#sub').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) retur
 function fac(i) { switch (i.t) { case 'geo': return i.name || 'Se kartan'; case 'quiz': return i.opts[i.a]; case 'near': return nf(i.a) + ' ' + (i.unit || ''); case 'bluff': return i.a; } return ''; }
 const FN = { lobby: 'Väntrummet visas', score: 'Ställningen visas', midnight: 'Nedräkningen visas', end: 'Vinnaren visas' }, PN = { intro: 'Reglerna visas', open: 'Alla svarar', closed: 'Svaren är inne', vote: 'Alla röstar', voted: 'Rösterna är inne', reveal: 'Facit visas' };
 function styr() {
-  const r = S.round, it = r && I(S.iid), on = S.players.filter(p => p.on), F = it && fac(it); let h = `<div class="now" style="${r ? `--gc:${r.game.color};--gt:#17130e` : ''}"><div class="row"><b class="grow">${S.paused ? 'Pausat' : r ? PN[r.phase] : FN[S.scene]}</b><b class="num" id="left"></b></div>`;
-  if (r) { h += `<h2 class="q">${esc(r.game.title)}${r.of > 1 ? ` ${r.n}/${r.of}` : ''}</h2>${it?.q ? `<p style="font-size:19px;font-weight:700">${esc(it.q)}</p>` : ''}${it?.photo ? `<img class="photo" src="${media(it.photo)}" alt="Rundans bild">` : ''}`; if (F && r.phase !== 'reveal') h += `<div class="row"><button class="sm" data-x="facit">${facit ? 'Dölj facit' : 'Visa facit'}</button>${facit ? `<b>${esc(F)}</b>` : ''}</div>`;
+  const r = S.round, it = r && I(S.iid), on = S.players.filter(p => p.on), F = it && fac(it), dbl = r && (r.t === 'quiz' || r.t === 'bluff' && ['vote', 'voted', 'reveal'].includes(r.phase)); let h = `<div class="now" style="${r ? `--gc:${r.game.color};--gt:#17130e` : ''}"><div class="row"><b class="grow">${S.paused ? 'Pausat' : r ? PN[r.phase] : FN[S.scene]}</b><b class="num" id="left"></b></div>`;
+  if (r) { h += `<h2 class="q">${esc(r.game.title)}${r.of > 1 ? ` ${r.n}/${r.of}` : ''}</h2>${it?.q ? `<p style="font-size:19px;font-weight:700">${esc(it.q)}</p>` : ''}${it?.photo ? `<img class="photo" src="${media(it.photo)}" alt="Rundans bild">` : ''}`; h += svar(r, it); if (F && r.phase !== 'reveal') h += `<div class="row"><button class="sm" data-x="facit">${facit ? 'Dölj facit' : 'Visa facit'}</button>${facit && !dbl ? `<b>${esc(F)}</b>` : ''}</div>`;
     if (['open', 'vote'].includes(r.phase)) { const w = on.filter(p => !r.done.includes(p.id)); h += `<p><b>${on.length - w.length} av ${on.length}</b> klara.${w.length && w.length < 7 ? ' Väntar på ' + esc(names(w.map(p => p.id))) + '.' : ''}</p>`; }
-    if (r.phase === 'reveal') h += `<p>${F ? 'Rätt svar: <b>' + esc(F) + '</b>. ' : ''}${drinkText(r.res)}</p>`; }
+    if (r.phase === 'reveal') h += `<p>${F && !dbl ? 'Rätt svar: <b>' + esc(F) + '</b>. ' : ''}${drinkText(r.res)}</p>`; }
   else h += `<p>${on.length} spelare anslutna${S.tvs ? ', TV:n är på' : ''}.</p>`;
   h += '</div>'; const L = S.hist.slice(-4).reverse(); if (L.length) h += `<div><h3 style="margin-bottom:6px">Spelade rundor</h3>${L.map(x => `<div class="it"><span>${esc(x.title)}${x.q && x.q !== x.title ? `<br><small class="mute">${esc(x.q)}</small>` : ''}</span><button class="sm" data-x="undoR" data-id="${x.rid}" data-k="u${x.rid}">Ångra</button></div>`).join('')}</div>`;
   put(h);
 }
-let lastH = ''; const put = h => { if (h === lastH && v.childElementCount) return; lastH = h; const y = scrollY; v.innerHTML = h; scrollTo(0, y); };
+// Alternativen och vad var och en har svarat, uppdateras direkt när någon trycker
+function svar(r, it) {
+  if (!it) return ''; const A = Object.entries(S.ans || {}).filter(([p]) => S.players.some(x => x.id === p)), show = facit || r.phase === 'reveal', ps = l => l.filter(p => S.players.some(x => x.id === p)).map(p => pill(p)).join('');
+  const box = (t, l, ok, extra = '') => `<div class="sv ${ok ? 'ok' : ''}"><div class="row"><b class="grow">${t}</b><b class="num">${l.length || ''}</b></div>${extra}${l.length ? `<div class="pills">${ps(l)}</div>` : ''}</div>`;
+  if (r.t === 'quiz') return `<div class="svl">${it.opts.map((o, i) => box(esc(o) + (show && i === it.a ? ' (rätt)' : ''), A.filter(([, a]) => a.v === i).map(([p]) => p), show && i === it.a)).join('')}</div>`;
+  if (r.phase === 'intro') return '';
+  const ch = S.ch || (r.phase === 'reveal' && r.res.choices); if (ch) { const src = r.phase === 'reveal' ? r.res.choices : r.choices; return `<div class="svl">${ch.map((c, i) => { const x = src.find(y => y.id === c.id) || {}; return box(r.t === 'draw' ? `Teckning ${i + 1}` : esc(x.v), c.votes, show && c.truth, (r.t === 'draw' ? `<canvas class="ritad" data-i="${src.indexOf(x)}" style="max-width:150px"></canvas>` : '') + (show ? `<small>${c.truth ? 'Sant' : c.by.length ? (r.t === 'draw' ? 'Ritat av ' : 'Skrivet av ') + esc(names(c.by)) : 'Spelets egen lögn'}</small>` : '')); }).join('')}</div>`; }
+  if (r.t === 'geo') return A.length ? '<div class="map" id="am" style="height:240px"></div>' : '';
+  if (r.t === 'who') { const m = {}; for (const [p, a] of A) (m[a.v] ||= []).push(p); return `<div class="svl">${Object.entries(m).sort((x, y) => y[1].length - x[1].length).map(([w, l]) => box(esc(P(w).name), l)).join('')}</div>`; }
+  const t = a => r.t === 'near' ? nf(a.v) + ' ' + esc(it.unit || '') : r.t === 'draw' ? 'har ritat klart' : ['bluff', 'write'].includes(r.t) ? esc(a.v) : esc(what({ v: a.v }, { t: r.t }));
+  return A.length ? `<div class="svl">${A.map(([p, a]) => `<div class="sv row">${pill(p)}<b>${t(a)}</b></div>`).join('')}</div>` : '';
+}
+let am = null, lastH = ''; const put = h => {
+  if (h === lastH && v.childElementCount) return; lastH = h; const y = scrollY; am?.remove(); am = null; v.innerHTML = h; scrollTo(0, y); const r = S.round, it = r && I(S.iid);
+  if ($('#am')) { am = mkMap($('#am'), undefined, false); const pts = Object.entries(S.ans).filter(([, a]) => a.lat != null).map(([p, a]) => { pin(a.lat, a.lng, P(p).color, P(p).name).addTo(am); return [a.lat, a.lng]; }); if (it && (facit || r.phase === 'reveal')) { pin(it.lat, it.lng, '', it.name || 'Rätt plats', true).addTo(am); pts.push([it.lat, it.lng]); } const m = am; setTimeout(() => { if (m !== am) return; m.invalidateSize(); m.fitBounds(pts, { padding: [40, 40], maxZoom: 13 }); }, 90); }
+  if (r?.t === 'draw' && $('canvas.ritad', v)) mountDrawings(v, r.phase === 'reveal' ? r.res.choices : r.choices);
+};
 function prog() {
   const d = played(); put((LIB.trash ? `<button class="sm" data-x="undoDel" style="justify-self:start">Ångra senaste borttagningen</button>` : '') + LIB.games.map((g, gi) => {
     const l = LIB.items.filter(i => i.g === g.id), act = l.filter(i => !i.off), left = act.filter(i => !d.has(i.id)), o = openG === g.id, one = MINI.includes(g.t);
