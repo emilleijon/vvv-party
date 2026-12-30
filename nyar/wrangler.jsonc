@@ -1,0 +1,8 @@
+{
+  "name": "tolvslaget",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-01-15",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "PARTY", "class_name": "Party" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Party"] }]
+}
