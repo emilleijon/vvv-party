@@ -2,7 +2,10 @@
 # Startar spelet lokalt på Macen. Mobiler på samma nät kan ansluta. Stäng fönstret för att stoppa.
 cd "$(dirname "$0")" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" WRANGLER_SEND_METRICS=false
-[ -d node_modules ] || npm install --no-fund --no-audit || { echo "Installationen misslyckades."; exit 1; }
+# Kontrollerar att själva servern går att köra; npm hoppar tyst över den om nätet bryts mitt i
+ok() { node -e "require('child_process').execFileSync(require('workerd').default,['--version'])" >/dev/null 2>&1; }
+ok || { echo "Installerar, tar någon minut…"; npm ci --no-fund --no-audit --fetch-retries=6 --fetch-timeout=600000; }
+ok || { echo; echo "Nedladdningen blev inte klar. Kolla nätet och starta den här filen igen."; exit 1; }
 IF=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
 IP=$(ipconfig getifaddr "${IF:-en0}" 2>/dev/null || ipconfig getifaddr en0 || echo localhost)
 KEY=$(cat adminkey.txt 2>/dev/null)
