@@ -8,4 +8,4 @@ Nyårsspel: mobiler spelar, TV:n visar, en admin styr. Cloudflare Worker + ett D
 - `public/seed.bin` är krypterad. Adminnyckeln finns inte i repot.
 - `starta.command` kör spelet lokalt på en Mac (dubbelklicka)
 
-Publicera: `npx wrangler deploy` i den här mappen, eller Workers Builds med Root directory `nyar`.
+Publicera: dubbelklicka på `publicera.command` (loggar in via webbläsaren första gången).
