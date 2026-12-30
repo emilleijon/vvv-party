@@ -56,11 +56,12 @@ function drawBall(vert) {
 }
 
 /* ---------- karta ---------- */
-const BASES = [['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }], ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }], ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' }]];
+// Kartor utan nyckel. CARTO togs bort 2026-12-30: den svarar 200 med en bild där det står "API key required".
+const BASES = [['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; OpenStreetMap' }], ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' }]];
 function mkMap(el, view = [[52, 10], 3], sw = true) {
   const m = L.map(el, { worldCopyJump: true, minZoom: 1, zoomSnap: .5 }).setView(...view);
-  let lay; const use = k => { if (lay) m.removeLayer(lay); let ok = 0, bad = 0; lay = L.tileLayer(...BASES[k]); lay.on('tileload', () => { if (!ok++) LS.set('base', k); }); lay.on('tileerror', () => { if (!ok && ++bad >= 4 && k + 1 < BASES.length) use(k + 1); }); lay.addTo(m).bringToBack(); };
-  use(Math.min(+LS.get('base', 0) || 0, 2));
+  let lay; const use = k => { if (lay) m.removeLayer(lay); let ok = 0, bad = 0; lay = L.tileLayer(...BASES[k]); lay.on('tileload', () => { if (!ok++) LS.set('karta', k); }); lay.on('tileerror', () => { if (!ok && ++bad >= 4 && k + 1 < BASES.length) use(k + 1); }); lay.addTo(m).bringToBack(); };
+  use(Math.min(+LS.get('karta', 0) || 0, BASES.length - 1));
   if (sw) { const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' }); const C = L.Control.extend({ onAdd() { const b = L.DomUtil.create('button', 'mapsw'); b.type = 'button'; b.textContent = 'Satellit'; L.DomEvent.disableClickPropagation(b); b.onclick = () => { const on = m.hasLayer(sat); on ? m.removeLayer(sat) : sat.addTo(m); b.textContent = on ? 'Satellit' : 'Karta'; }; return b; } }); new C({ position: 'topright' }).addTo(m); }
   setTimeout(() => m._mapPane && m.invalidateSize(), 60); return m;
 }
