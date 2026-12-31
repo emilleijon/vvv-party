@@ -153,6 +153,7 @@ export class Party extends DurableObject {
     if (at.pid && S.players[at.pid]) {
       if (m.t === 'ans') return this.answer(ws, at.pid, m, err);
       if (m.t === 'pick') { if (S.scene === 'pick' && S.pick?.pid === at.pid && S.pick.step !== 'read') { await this.pickv(m.v); await this.save(); this.cast(); } return; }
+      if (m.t === 'give') { if (S.cur?.rid === m.rid && this.give(at.pid, m.to)) { await this.save(); this.cast(); } return; }
       if (m.t === 'leave') { S.players[at.pid].gone = 1; ws.serializeAttachment({}); await this.save(); return this.cast(); }
     }
   }
@@ -237,7 +238,7 @@ export class Party extends DurableObject {
     else if (['prog', 'mini'].includes(p.step) && this.left(p.step).some(g => g.id === v)) { p.gid = v; p.kind = p.step; p.step = 'read'; }
   }
   async begin(iid, intro) {
-    const it = this.L.items[iid]; if (!it) return; this.S.pick = null; this.S.seen = 1; this.S.done = (this.S.done || []).filter(x => x !== it.g);
+    const it = this.L.items[iid]; if (!it) return; this.S.pick = null; this.S.seen = 1; if (this.S.done?.includes(it.g)) (this.S.since ||= {})[it.g] = Date.now(); this.S.done = (this.S.done || []).filter(x => x !== it.g);
     const g = this.L.games.find(x => x.id === it.g), S = this.S;
     const list = this.itemsOf(it.g).filter(i => !i.off || i.id === iid);
     S.cur = { rid: rid(8), iid, it: structuredClone(it), game: { id: g.id, title: g.title, how: g.how, color: g.color }, n: list.findIndex(i => i.id === iid) + 1, of: list.length, phase: 'intro', ans: {}, votes: {}, choices: null, ends: null };
@@ -273,10 +274,26 @@ export class Party extends DurableObject {
     const S = this.S, c = S.cur; await this.ctx.storage.deleteAlarm(); c.ends = null;
     const part = Object.values(S.players).filter(p => !p.gone).map(p => p.id);
     const before = this.table();
-    c.res = score(c, part, S.set);
+    const on = this.online(), act = new Set(part.filter(p => on.has(p) || c.ans[p] || c.votes[p] != null));
+    c.res = score(c, part, S.set, act); c.res.sip.lose = c.res.sip.lose.filter(x => part.includes(x.pid));
     c.phase = 'reveal'; c.choices = null;
-    S.hist.push({ rid: c.rid, iid: c.iid, gid: c.game.id, title: c.game.title, q: clip(c.it.q || c.game.title, 60), pts: Object.fromEntries(c.res.rows.map(r => [r.pid, r.pts])) });
+    S.hist.push({ rid: c.rid, iid: c.iid, gid: c.game.id, title: c.game.title, q: clip(c.it.q || c.game.title, 60), pts: Object.fromEntries(c.res.rows.map(r => [r.pid, r.pts])), act: [...act], at: Date.now(), dr: Object.fromEntries(c.res.sip.lose.map(x => [x.pid, x.n])) });
     if (before.some(p => p.pts)) c.res.before = Object.fromEntries(before.map(p => [p.id, p.rank]));
+  }
+  /* ---------- klunkar och spelets resultat ---------- */
+  owed() { const S = this.S, c = S.cur; return S.scene === 'round' && c?.phase === 'reveal' ? (c.res.sip?.give || []).filter(g => g.to == null && S.players[g.pid] && !S.players[g.pid].gone) : []; }
+  give(pid, to) {
+    const S = this.S, g = this.owed().find(x => x.pid === pid); if (!g || to === pid || !(to === 'admin' || S.players[to] && !S.players[to].gone)) return false;
+    g.to = to; const h = S.hist.find(x => x.rid === S.cur.rid); if (h) (h.dr ||= {})[to] = (h.dr[to] || 0) + g.n; return true;
+  }
+  roundsOf(gid) { const t = this.S.since?.[gid] || 0; return this.S.hist.filter(h => h.gid === gid && (h.at || 0) >= t); }
+  board(gid) { const S = this.S; if (this.roundsOf(gid).length < 2) return false; S.board = gid; S.scene = 'board'; S.gid = null; S.cur = null; S.pick = null; S.paused = 0; return true; }
+  boardView() {
+    const gid = this.S.board, g = this.L.games.find(x => x.id === gid), hs = this.roundsOf(gid), m = {};
+    for (const h of hs) for (const p of h.act || Object.keys(h.pts)) if (this.S.players[p] && !this.S.players[p].gone) (m[p] ||= { pid: p, pts: 0, sips: 0 }).pts += h.pts[p] || 0;
+    for (const h of hs) for (const [p, n] of Object.entries(h.dr || {})) if (m[p]) m[p].sips += n;
+    const rows = Object.values(m).sort((a, b) => b.pts - a.pts), hi = rows[0]?.pts, lo = rows.at(-1)?.pts, of = x => hi > lo ? rows.filter(r => r.pts === x).map(r => r.pid) : [];
+    return { id: gid, t: g?.t, title: g?.title || hs[0]?.title || '', color: g?.color || '#ffc93c', n: hs.length, rows, win: of(hi), last: of(lo) };
   }
   table() {
     const tot = {}; for (const h of this.S.hist) for (const [p, v] of Object.entries(h.pts)) tot[p] = (tot[p] || 0) + v;
@@ -300,14 +317,16 @@ export class Party extends DurableObject {
           if (c.phase === 'closed') { VOTE.has(c.it.t) ? await this.toVote() : await this.reveal(); break; }
           if (c.phase === 'one') { if (c.shown < c.choices.length) c.shown++; else await this.startVote(); break; }
           if (c.phase === 'voted') { await this.reveal(); break; }
+          if (this.owed().length) return; // vinnaren ska dela ut först
         }
         if (S.scene === 'show') { if (S.slide < this.slides().length - 1) S.slide++; else await this.goPick(); break; }
         if (S.scene === 'pick') { if (S.pick.step === 'who') this.random(); else if (S.pick.step === 'read') { const f = this.nextIn(S.pick.gid); if (f) await this.begin(f.id, true); else await this.goPick(); } else return; break; }
         if (S.pick) { S.scene = 'pick'; break; }
         if (c && c.phase !== 'reveal' && !inRound) { S.scene = 'round'; break; }
+        if (S.scene === 'board') { if (this.left('prog').length || this.left('mini').length) await this.goPick(); else S.scene = 'end'; break; }
         const n = S.gid && this.nextIn(S.gid);
         if (n) { await this.begin(n.id, false); break; }
-        if (inRound) { this.finish(S.gid); S.scene = 'score'; break; }
+        if (S.gid && !(S.done || []).includes(S.gid)) { const g = S.gid; this.finish(g); if (this.board(g)) break; if (inRound) { await this.goPick(); break; } }
         if (!S.seen) { S.scene = 'show'; S.slide = 0; S.seen = 1; break; }
         if (!this.left('prog').length && !this.left('mini').length) S.scene = 'end'; else await this.goPick();
         break;
@@ -315,7 +334,9 @@ export class Party extends DurableObject {
       case 'scene': if (['lobby', 'score', 'midnight', 'end', 'break'].includes(m.v)) { if (inRound && c.ends && !S.paused) { S.paused = Date.now(); await this.ctx.storage.deleteAlarm(); } S.scene = m.v; } break;
       case 'show': S.scene = 'show'; S.slide = 0; S.seen = 1; break;
       case 'prevSlide': if (S.scene === 'show' && S.slide > 0) S.slide--; break;
-      case 'pick': if (m.end) this.finish(S.gid); await this.goPick(); break;
+      case 'pick': if (m.end) { const g = S.gid; this.finish(g); await this.ctx.storage.deleteAlarm(); if (g && this.board(g)) break; } await this.goPick(); break;
+      case 'give': this.give(m.pid, m.to); break;
+      case 'nogive': this.owed().forEach(g => g.to = '-'); break;
       case 'choose': if (S.scene === 'pick') this.choose(m.pid); break;
       case 'pickv': if (S.scene === 'pick') await this.pickv(m.v); break;
       case 'back': if (c) { S.scene = 'round'; await this.resume(); } break;
@@ -332,12 +353,12 @@ export class Party extends DurableObject {
       case 'unkick': if (S.players[m.pid]) S.players[m.pid].gone = 0; break;
       case 'reset': {
         await this.ctx.storage.put('backup', { S: structuredClone(S), at: Date.now() }); await this.ctx.storage.deleteAlarm();
-        S.hist = []; S.skip = []; S.done = []; S.turns = {}; S.pick = null; S.seen = 0; S.cur = null; S.scene = 'lobby'; S.paused = 0; S.gid = null; for (const p of Object.values(S.players)) p.adj = 0;
+        S.hist = []; S.skip = []; S.done = []; S.turns = {}; S.since = {}; S.board = null; S.pick = null; S.seen = 0; S.cur = null; S.scene = 'lobby'; S.paused = 0; S.gid = null; for (const p of Object.values(S.players)) p.adj = 0;
         if (m.players) { S.players = {}; for (const [w, a] of this.socks()) if (a.pid) { this.send(w, { t: 'kicked' }); w.serializeAttachment({}); } }
         S.canUndo = 1; break;
       }
       case 'undoReset': { const b = await this.ctx.storage.get('backup'); if (b) { const now = S.players; this.S = b.S; for (const [k, p] of Object.entries(now)) { if (!this.S.players[k]) this.S.players[k] = p; else this.S.players[k].tok = p.tok; } if (this.S.cur && this.S.cur.ends) { this.S.paused = this.S.paused || b.at; } this.S.canUndo = 0; await this.ctx.storage.delete('backup'); } break; }
-      case 'set': for (const [k, v] of Object.entries(m.v || {})) { if (k === 'drink') S.set.drink = !!v; if (k === 'sips') S.set.sips = Math.max(1, Math.min(10, v | 0)); if (k === 'geo') S.set.geo = Math.max(1, Math.min(5000, +v || 25)); } break;
+      case 'set': for (const [k, v] of Object.entries(m.v || {})) { if (k === 'drink') S.set.drink = !!v; if (k === 'sips') S.set.sips = Math.max(1, Math.min(10, v | 0)); if (k === 'q') S.set.q = Math.max(1, Math.min(10, v | 0)); if (k === 'host') S.set.host = clip(v, 16); if (k === 'geo') S.set.geo = Math.max(1, Math.min(5000, +v || 25)); } break;
       case 'item': { const it = this.clean(m.v); if (typeof it === 'string') return this.send(ws, { t: 'err', m: it }); const old = L.items[it.id]; it.o = old ? old.o : Math.max(0, ...this.itemsOf(it.g).map(i => i.o || 0)) + 1; it.ed = 1; L.items[it.id] = it; lib = true; this.send(ws, { t: 'saved', id: it.id }); break; }
       case 'off': if (L.items[m.id]) { L.items[m.id].off = m.v ? 1 : 0; L.items[m.id].ed = 1; lib = true; } break;
       case 'moveItem': { const it = L.items[m.id]; if (!it) break; const l = this.itemsOf(it.g); l.forEach((x, i) => x.o = i); const i = it.o, j = i + (m.d < 0 ? -1 : 1); if (l[j]) { l[j].o = i; it.o = j; } lib = true; break; }
@@ -395,12 +416,13 @@ export class Party extends DurableObject {
     const S = this.S, on = this.online(), tab = this.table(), now = Date.now(), c = S.cur;
     if (skip) { const a = skip.deserializeAttachment?.() || {}; if (a.pid && !this.socks().some(([w, x]) => w !== skip && x.pid === a.pid)) on.delete(a.pid); }
     const players = tab.map(p => ({ ...p, on: on.has(p.id) }));
-    const base = { t: 's', now, scene: S.scene, paused: S.paused, set: S.set, players };
+    const base = { t: 's', now, scene: S.scene, paused: S.paused, set: { ...S.set, q: S.set.q ?? 1, host: S.set.host || 'Emil' }, players };
     if (S.scene === 'show') { const k = this.slides(), all = [...this.left('prog'), ...this.left('mini')]; base.show = { k: k[S.slide] || 'kor', i: S.slide, n: k.length, prog: this.left('prog').length, mini: this.left('mini').length, rounds: all.reduce((a, g) => a + this.itemsOf(g.id).filter(i => !i.off).length, 0) }; }
     if (S.scene === 'pick' && S.pick) {
       const p = S.pick, pub = (g, full) => ({ id: g.id, t: g.t, color: g.color, card: g.card || g.title, title: full ? g.title : undefined }), g = p.gid && this.L.games.find(x => x.id === p.gid);
       base.pick = { pid: p.pid, step: p.step, rested: !!p.rested, prog: this.left('prog').length, mini: this.left('mini').length, kind: p.kind, list: ['prog', 'mini'].includes(p.step) ? this.left(p.step).map(x => pub(x, p.step === 'mini')) : undefined, game: g ? pub(g, true) : undefined };
     }
+    if (S.scene === 'board') base.board = this.boardView();
     let rnd = null;
     if (c && S.scene === 'round') {
       const it = c.it;
@@ -427,7 +449,7 @@ export class Party extends DurableObject {
       if (a.role === 'tv') { o.code = S.code; o.tv = 1; }
       if (a.role === 'admin') {
         const nx = S.gid && !(S.done || []).includes(S.gid) && this.nextIn(S.gid);
-        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, seen: !!S.seen, hasPick: !!S.pick, left: this.left('prog').length + this.left('mini').length, done: S.done || [], turns: S.turns || {}, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, vote: c ? VOTE.has(c.it.t) : false,
+        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, seen: !!S.seen, hasPick: !!S.pick, left: this.left('prog').length + this.left('mini').length, done: S.done || [], turns: S.turns || {}, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, owed: this.owed().map(g => g.pid), bd: !!S.gid && this.roundsOf(S.gid).length > 1, vote: c ? VOTE.has(c.it.t) : false,
           ans: c && S.scene === 'round' ? Object.fromEntries(Object.entries(c.ans).map(([p, x]) => [p, c.it.t === 'draw' ? { v: 1 } : { v: x.v, lat: x.lat, lng: x.lng }])) : {},
           ch: c?.choices && S.scene === 'round' ? c.choices.map(x => ({ id: x.id, by: x.by, truth: x.truth, votes: Object.keys(c.votes).filter(p => c.votes[p] === x.id) })) : null, tvs: this.socks().filter(([, x]) => x.role === 'tv').length });
       }

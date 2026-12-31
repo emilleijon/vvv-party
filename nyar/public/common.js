@@ -7,7 +7,7 @@ const LS = { get(k, d) { try { const v = localStorage.getItem('tolv:' + k); retu
 const PAL = ['#17130e', '#ffffff', '#e8412f', '#ffc21a', '#2f6fed', '#1f9d55', '#ff7ab8', '#8a5a33'];
 let S = null, CODE = '', skew = 0;
 const now = () => S?.paused ? S.paused : Date.now() + skew;
-const P = id => S.players.find(p => p.id === id) || { name: 'Borta', color: '#bbb', pts: 0 };
+const P = id => id === 'admin' ? { name: S.set.host, color: '#ffc93c', pts: 0 } : S.players.find(p => p.id === id) || { name: 'Borta', color: '#bbb', pts: 0 };
 const pill = (id, x = '') => { const p = P(id); return `<span class="pill ${x}" style="background:${p.color}">${esc(p.name)}</span>`; };
 const names = l => { const n = l.map(i => P(i).name); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' och ' + n.at(-1); };
 const media = id => `/media/${id}?c=${encodeURIComponent(CODE)}`;
@@ -98,10 +98,29 @@ function what(r, res) {
   } return '';
 }
 const rowsHTML = (res, me, max = 99) => '<ol class="stand">' + res.rows.filter(r => S.players.some(p => p.id === r.pid)).slice(0, max).map(r => `<li class="${r.pid === me ? 'me' : ''}"><span class="r">${res.rows.filter(x => x.pts > r.pts).length + 1}</span><span>${pill(r.pid)}<small>${esc(what(r, res))}</small></span><span class="p">+${nf(r.pts)}</span></li>`).join('') + '</ol>';
-function drinkText(res) {
-  if (!res.sips) return ''; const o = [], g = (res.give || []).filter(i => S.players.some(p => p.id === i)), d = (res.drink || []).filter(i => S.players.some(p => p.id === i));
-  if (g.length) o.push(`<b>${esc(names(g))}</b> delar ut ${sips(res.sips)}`); if (d.length) o.push(`<b>${esc(d.length > 4 ? d.length + ' personer' : names(d))}</b> dricker ${sips(res.sips)}`); return o.join('. ') + (o.length ? '.' : '');
+const isP = i => i === 'admin' || S.players.some(p => p.id === i);
+const pills = l => l.map(i => pill(i)).join(' ');
+// Vem som vann, vem som kom sist och vart klunkarna tar vägen
+function vlHTML(res) {
+  const L = [], sip = res.sip || { lose: [], give: [] }, row = (k, who, txt, c = '') => L.push(`<div class="vl ${c}"><small>${k}</small><div>${who}</div>${txt ? `<b>${txt}</b>` : ''}</div>`);
+  if (res.t === 'who') { for (const x of sip.lose.filter(x => isP(x.pid))) row(x.n + (x.n === 1 ? ' röst' : ' röster'), pill(x.pid), 'Dricker ' + sips(x.n)); return L.join(''); }
+  for (const w of (res.win || []).filter(isP)) { const g = sip.give.find(x => x.pid === w); row('Vann', pill(w), !g || g.to === '-' ? '' : g.to ? `Gav ${pill(g.to)} ${sips(g.n)}` : `Ska dela ut ${sips(g.n)}`, g?.to && g.to !== '-' ? 'gav' : ''); }
+  const l = (res.last || []).filter(isP); if (l.length) row((res.win || []).length ? 'Sist' : 'Ingen fick poäng', pills(l), sip.lose.length ? `Dricker ${sips(sip.lose[0].n)}${l.length > 1 ? ' var' : ''}` : '');
+  return L.join('');
 }
+// Vilka vinnaren kan ge till: alla andra, och den som håller i spelet
+const targets = me => [...S.players.filter(p => p.id !== me), ...(S.players.some(p => p.name.toLowerCase() === S.set.host.toLowerCase()) ? [] : [{ id: 'admin', name: S.set.host + ' (admin)', color: '#ffc93c' }])];
+const giveHTML = me => `<div class="two">${targets(me).map(p => `<button data-give="${me}" data-to="${p.id}" style="background:${p.color};color:#17130e;box-shadow:0 0 0 2px #17130e">${esc(p.name)}</button>`).join('')}</div>`;
+// Helskärm för den som ska dricka
+function skal(n, why) { $('.skal')?.remove(); const d = document.createElement('div'); d.className = 'skal'; d.innerHTML = `<div><p>${esc(why)}</p><div class="dela num huge">${n}</div><h2>${n === 1 ? 'klunk till dig' : 'klunkar till dig'}</h2><button>Skål!</button></div>`; $('button', d).onclick = () => d.remove(); document.body.append(d); navigator.vibrate?.([120, 60, 120, 60, 300]); }
+// Säger till en gång per klunk: egen klunk i helskärm, andras i en rad längst ner
+const told = new Set(LS.get('skal', [])); function tell(r, me) {
+  const sip = r.res.sip; if (!sip) return; const once = k => { k = r.rid + k; if (told.has(k)) return false; told.add(k); LS.set('skal', [...told].slice(-40)); return true; };
+  const l = sip.lose.find(x => x.pid === me); if (l && once('l')) skal(l.n, r.res.t === 'who' ? (l.n === 1 ? 'Du fick en röst' : `Du fick ${l.n} röster`) : 'Du kom sist');
+  for (const g of sip.give) if (g.to && g.to !== '-' && once('g' + g.pid)) { if (g.to === me) skal(g.n, P(g.pid).name + ' gav dig'); else if (g.pid !== me) toast(`${P(g.pid).name} gav ${P(g.to).name} ${sips(g.n)}.`); }
+}
+const boardRows = (b, me) => '<ol class="stand">' + b.rows.map(r => `<li class="${r.pid === me ? 'me' : ''}"><span class="r">${b.rows.filter(x => x.pts > r.pts).length + 1}</span><span>${pill(r.pid)}${S.set.drink ? `<small>${r.sips ? sips(r.sips) : 'inga klunkar'}</small>` : ''}</span><span class="p">${nf(r.pts)} p</span></li>`).join('') + '</ol>';
+const boardHead = b => b.win.length ? `<div class="podd"><div class="vinn"><small>${b.win.length > 1 ? 'Delad seger' : 'Vann'}</small><b class="dela">${esc(names(b.win))}</b></div><div class="sist"><small>Sist</small><b class="dela">${esc(names(b.last))}</b></div></div>` : '<p>Alla slutade lika.</p>';
 
 /* ---------- nedräkning & konfetti ---------- */
 function cd(ms) { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), z = n => String(n).padStart(2, '0'); return (h ? h + ':' : '') + z(Math.floor(s / 60) % 60) + ':' + z(s % 60); }

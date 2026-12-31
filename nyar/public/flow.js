@@ -33,7 +33,7 @@ const SL = {
   rundor: ['#c9a6ff', s => [s.rounds, 'rundor i lådan', 'Vi hinner inte alla. Den som klagar får köra alla.']],
   paus: ['#4fd8ea', s => ['', 'Vi tar pauser', 'Poängen sparas. Fyll på glaset, gå på toa, ring mamma. Sedan fortsätter vi precis där vi var.']],
   valj: ['#35d07f', s => ['', 'Ni bestämmer', 'När något är klart får en av er välja åt alla: program, minigame eller paus. Använd makten dåligt.']],
-  drick: ['#ff9248', s => ['', 'Sämst dricker, bäst delar ut', 'Valfri dryck räknas.']],
+  drick: ['#ff9248', s => ['', 'Sämst dricker, bäst delar ut', `Sist på en fråga: ${sips(S.set.q)}. Bäst: ger bort lika många, till vem som helst. I minigames är det ${sips(S.set.sips)}. Valfri dryck räknas.`]],
   kor: ['#ff7ab8', s => ['', 'Då kör vi', 'Så här lång tid är kvar av 2026:']]
 };
 function slideHTML() {
@@ -56,4 +56,4 @@ function pickHTML(can) {
   return '';
 }
 const readHTML = () => { const g = S.pick.game; return `<div class="readc">${picOf(g)}${g.card !== g.title ? `<p>${esc(g.card)}</p>` : ''}<h1 class="big">${esc(g.title)}</h1></div>`; };
-function flowColor() { if (!S) return null; if (S.scene === 'show') return SL[S.show.k][0]; if (S.scene === 'break') return '#4fd8ea'; if (S.scene === 'pick' && S.pick.step === 'read') return S.pick.game.color; return null; }
+function flowColor() { if (!S) return null; if (S.scene === 'show') return SL[S.show.k][0]; if (S.scene === 'break') return '#4fd8ea'; if (S.scene === 'board') return S.board.color; if (S.scene === 'pick' && S.pick.step === 'read') return S.pick.game.color; return null; }

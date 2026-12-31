@@ -2,7 +2,7 @@ const R = Math.PI / 180;
 export const km = (a, b) => { const s = Math.sin((b.lat - a.lat) * R / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin((b.lng - a.lng) * R / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(s))); };
 
 /** Räknar ut poäng (max 1000 per runda) och vem som dricker. part = alla spelare som är med. */
-export function score(c, part, set) {
+export function score(c, part, set, act = new Set(part)) {
   const it = c.it, A = c.ans, rows = part.map(pid => ({ pid, pts: 0 })), row = p => rows.find(r => r.pid === p), out = { rows, t: it.t, fact: it.fact };
   // Rankad runda: bäst får 1000, sedan jämnt nedåt till 100. Lika resultat får lika poäng.
   const rank = (val, low) => {
@@ -33,14 +33,27 @@ export function score(c, part, set) {
     else rank(a => a.v, it.t === 'react');
   }
   rows.sort((a, b) => b.pts - a.pts);
-  if (set.drink && rows.length > 1) {
-    const hi = rows[0].pts, lo = rows[rows.length - 1].pts;
-    if (it.t === 'who') out.drink = out.top;
-    else if (hi > lo) {
-      out.give = rows.filter(r => r.pts === hi).map(r => r.pid); out.drink = rows.filter(r => r.pts === lo).map(r => r.pid);
-      if (out.give.length > rows.length / 2) out.give = [];
-    }
-    out.sips = set.sips;
-  }
+  klunkar(c, out, act, set);
   return out;
+}
+
+export const ARC = new Set(['tap', 'react', 'clock', 'stroop', 'snake', 'flap']);
+/** Vem som vann och kom sist, vem som dricker (lose) och vem som delar ut (give). Den som inte är ansluten räknas inte som sist. */
+function klunkar(c, out, act, set) {
+  const A = c.ans, l = out.rows.filter(r => act.has(r.pid)), sip = out.sip = { lose: [], give: [] }; out.win = []; out.last = [];
+  if (out.t === 'who') { if (set.drink) sip.lose = Object.entries(out.votes).sort((a, b) => b[1] - a[1]).map(([pid, n]) => ({ pid, n })); return; }
+  if (l.length < 2) return; const n = ARC.has(out.t) && !(c.of > 1) ? set.sips : set.q ?? 1;
+  const deal = () => { if (set.drink) { sip.lose = out.last.map(pid => ({ pid, n })); sip.give = out.win.map(pid => ({ pid, n, to: null })); } };
+  if (out.t === 'geo' && l.some(r => r.km != null)) { // närmast vinner även när poängen blir lika
+    const k = r => r.km ?? Infinity, a = Math.min(...l.map(k)), b = Math.max(...l.map(k));
+    if (a < b) { out.win = l.filter(r => k(r) === a).map(r => r.pid); out.last = l.filter(r => k(r) === b).map(r => r.pid); } return deal();
+  }
+  const hi = l[0].pts, lo = l.at(-1).pts;
+  if (hi > lo) {
+    let w = l.filter(r => r.pts === hi); const first = r => A[r.pid]?.at ?? Infinity;
+    if (w.length > 1 && (['quiz', 'bluff'].includes(out.t) || w.length > 2)) w = [w.sort((a, b) => first(a) - first(b))[0]]; // lika bra: snabbast vinner
+    out.win = w.map(r => r.pid);
+  }
+  if (hi > lo || !hi) out.last = l.filter(r => r.pts === lo).map(r => r.pid);
+  deal();
 }

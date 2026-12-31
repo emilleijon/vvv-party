@@ -74,6 +74,11 @@ mark{background:var(--ink);color:var(--cream);padding:.02em .22em .08em;border-r
 @keyframes smack{from{opacity:0;transform:scale(1.700)}}
 .prev{display:grid;gap:8px}.prev>div{background:var(--soft);border-radius:14px;padding:10px 14px;font-weight:600}
 .card b.lng{font-size:16px;line-height:1.16}
+/* klunkar */
+.vl{display:grid;grid-template-columns:minmax(74px,auto) 1fr;gap:4px 12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px}.vl small{font-weight:700;font-size:15px}.vl>b{grid-column:2;font-size:18px}.vl>div{display:flex;flex-wrap:wrap;gap:6px}.vl>b .pill{margin:0 4px}.vl.gav>b{animation:smack .4s both;transform-origin:left}
+.seg.ge{background:#ffc93c;box-shadow:0 0 0 4px #17130e}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.skal{position:fixed;inset:0;z-index:2500;background:#e8412f;color:#fff6e4;display:grid;place-items:center;text-align:center;padding:24px;animation:smack .35s both}.skal>div{display:grid;gap:14px;justify-items:center}.skal p{font-size:24px;font-weight:700}.skal h2{font-size:34px}.skal button{background:#fff6e4;color:#17130e;min-height:64px;padding:10px 44px;font-size:22px;margin-top:18px}
+.podd{display:grid;gap:10px}.podd>div{border-radius:20px;padding:14px 18px;animation:upp .5s both}.podd small{display:block;font-weight:700;font-size:16px}.podd b{font-size:34px;overflow-wrap:anywhere}.vinn{background:#ffc93c;color:#17130e;box-shadow:0 0 0 3px #17130e}.sist{background:#17130e;color:#fff6e4;animation-delay:.5s!important}.sist b{font-size:24px}
 /* val */
 .pic{display:block;width:100%;aspect-ratio:1}
 .kinds,.tiles,.cards{display:grid;gap:12px}.tiles,.cards{grid-template-columns:1fr 1fr}
