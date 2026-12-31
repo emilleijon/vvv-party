@@ -98,7 +98,7 @@ export class Party extends DurableObject {
     const L = this.L;
     d.games.forEach((g, n) => {
       const x = L.games.find(y => y.id === g.id);
-      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; x.read ??= g.read; }
+      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; if (x.read == null || d.oldRead?.[g.id]?.includes(x.read)) x.read = g.read; }
       else if (!L.gone.includes(g.id)) { const prev = d.games.slice(0, n).reverse().map(p => L.games.findIndex(y => y.id === p.id)).find(i => i >= 0); L.games.splice(prev == null ? 0 : prev + 1, 0, g); }
     });
     // Var var vi? delas en gång: andra halvan av bilderna flyttas till del 2
