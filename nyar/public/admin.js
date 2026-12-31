@@ -31,7 +31,7 @@ function step() {
   if (S.scene !== 'round' && S.cur && S.cur !== 'reveal') return ['Tillbaka till rundan', () => a('back')];
   if (r) {
     if (r.phase === 'intro') return ['Kör!', 1]; if (r.phase === 'open') return S.forced ? ['Stänger…', 0] : ['Stäng svaren', 1]; if (r.phase === 'vote') return S.forced ? ['Stänger…', 0] : ['Stäng röstningen', 1];
-    if (r.phase === 'closed') return [S.vote ? 'Till röstningen' : 'Avslöja', 1]; if (r.phase === 'voted') return ['Avslöja', 1]; if (r.phase === 'reveal') return nx ? ['Nästa', 1] : ['Blocket är slut. Visa ställningen', 1];
+    if (r.phase === 'closed') return [r.t === 'write' ? 'Visa första svaret' : S.vote ? 'Till röstningen' : 'Avslöja', 1]; if (r.phase === 'one') return r.shown < r.total ? [`Visa nästa svar (${r.shown} av ${r.total})`, 1] : ['Till röstningen', 1]; if (r.phase === 'voted') return ['Avslöja', 1]; if (r.phase === 'reveal') return nx ? ['Nästa', 1] : ['Blocket är slut. Visa ställningen', 1];
   }
   if (S.hasPick) return ['Tillbaka till valet', 1];
   if (nx) return [`Fortsätt med ${G(nx.g).title}`, 1]; if (!S.seen) return ['Starta kvällen', 1];
@@ -49,7 +49,7 @@ function dock() {
 $('#sub').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const k = b.dataset.d; if (k === 'time') a('time', { s: 15 }); else if (['pause', 'show', 'pick', 'prevSlide'].includes(k)) a(k); else if (k === 'endb') a('pick', { end: 1 }); else if (k === 'skip') sure(b, 'Säker? Inga poäng', () => a('skip')); else if (k === 'end') sure(b, 'Visa vinnaren nu?', () => a('scene', { v: k })); else a('scene', { v: k }); };
 
 function fac(i) { switch (i.t) { case 'geo': return i.name || 'Se kartan'; case 'quiz': return i.opts[i.a]; case 'near': return nf(i.a) + ' ' + (i.unit || ''); case 'bluff': return i.a; } return ''; }
-const FN = { lobby: 'Väntrummet visas', score: 'Ställningen visas', midnight: 'Nedräkningen visas', end: 'Vinnaren visas', break: 'Paus' }, PN = { intro: 'Reglerna visas', open: 'Alla svarar', closed: 'Svaren är inne', vote: 'Alla röstar', voted: 'Rösterna är inne', reveal: 'Facit visas' };
+const FN = { lobby: 'Väntrummet visas', score: 'Ställningen visas', midnight: 'Nedräkningen visas', end: 'Vinnaren visas', break: 'Paus' }, PN = { intro: 'Reglerna visas', open: 'Alla svarar', closed: 'Svaren är inne', one: 'Svaren visas ett i taget', vote: 'Alla röstar', voted: 'Rösterna är inne', reveal: 'Facit visas' };
 // Intro och val: vad som visas, texten att läsa, och möjlighet att välja åt spelaren
 function flow() {
   if (S.scene === 'show') { const [, f] = SL[S.show.k], [n, h, p] = f(S.show); return `<div class="now" style="--gc:${SL[S.show.k][0]};--gt:#17130e"><b>Intro, sida ${S.show.i + 1} av ${S.show.n}</b><h2>${n !== '' ? n + ' ' : ''}${esc(h)}</h2><p style="font-size:20px;font-weight:600">${esc(p)}</p></div>`; }
@@ -75,7 +75,7 @@ function svar(r, it) {
   const box = (t, l, ok, extra = '') => `<div class="sv ${ok ? 'ok' : ''}"><div class="row"><b class="grow">${t}</b><b class="num">${l.length || ''}</b></div>${extra}${l.length ? `<div class="pills">${ps(l)}</div>` : ''}</div>`;
   if (r.t === 'quiz') return `<div class="svl">${it.opts.map((o, i) => box(esc(o) + (show && i === it.a ? ' (rätt)' : ''), A.filter(([, a]) => a.v === i).map(([p]) => p), show && i === it.a)).join('')}</div>`;
   if (r.phase === 'intro') return '';
-  const ch = S.ch || (r.phase === 'reveal' && r.res.choices); if (ch) { const src = r.phase === 'reveal' ? r.res.choices : r.choices; return `<div class="svl">${ch.map((c, i) => { const x = src.find(y => y.id === c.id) || {}; return box(r.t === 'draw' ? `Teckning ${i + 1}` : esc(x.v), c.votes, show && c.truth, (r.t === 'draw' ? `<canvas class="ritad" data-i="${src.indexOf(x)}" style="max-width:150px"></canvas>` : '') + (show ? `<small>${c.truth ? 'Sant' : c.by.length ? (r.t === 'draw' ? 'Ritat av ' : 'Skrivet av ') + esc(names(c.by)) : 'Spelets egen lögn'}</small>` : '')); }).join('')}</div>`; }
+  const ch = S.ch || (r.phase === 'reveal' && r.res.choices); if (ch) { const src = r.phase === 'reveal' ? r.res.choices : r.choices; return `<div class="svl">${ch.map((c, i) => { const x = src.find(y => y.id === c.id) || {}; return box(r.t === 'draw' ? `Teckning ${i + 1}` : (r.phase === 'one' && i === r.shown - 1 ? 'Visas nu: ' : '') + esc(Cap(x.v)), c.votes, show && c.truth, (r.t === 'draw' ? `<canvas class="ritad" data-i="${src.indexOf(x)}" style="max-width:150px"></canvas>` : '') + (show ? `<small>${c.truth ? 'Sant' : c.by.length ? (r.t === 'draw' ? 'Ritat av ' : 'Skrivet av ') + esc(names(c.by)) : 'Spelets egen lögn'}</small>` : '')); }).join('')}</div>`; }
   if (r.t === 'geo') return A.length ? '<div class="map" id="am" style="height:240px"></div>' : '';
   if (r.t === 'who') { const m = {}; for (const [p, a] of A) (m[a.v] ||= []).push(p); return `<div class="svl">${Object.entries(m).sort((x, y) => y[1].length - x[1].length).map(([w, l]) => box(esc(P(w).name), l)).join('')}</div>`; }
   const t = a => r.t === 'near' ? nf(a.v) + ' ' + esc(it.unit || '') : r.t === 'draw' ? 'har ritat klart' : ['bluff', 'write'].includes(r.t) ? esc(a.v) : esc(what({ v: a.v }, { t: r.t }));

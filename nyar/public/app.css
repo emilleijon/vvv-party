@@ -69,6 +69,10 @@ canvas.ritad{width:100%;aspect-ratio:1;background:var(--cream);border-radius:16p
 .lane{display:grid;gap:.5rem}.lane>div{position:relative;background:var(--soft);border-radius:1rem;padding:.7rem 1.2rem;overflow:hidden;font-weight:700}.lane i{position:absolute;inset:0;width:var(--w);background:var(--c);animation:vax 1.8s both cubic-bezier(.2,.8,.2,1);animation-delay:calc(var(--i)*.12s)}.lane span{position:relative;display:flex;justify-content:space-between;gap:1rem}@keyframes vax{from{width:0}}
 .wob{animation:wob 1s infinite alternate ease-in-out}@keyframes wob{from{transform:rotate(-7deg) translateY(4px)}to{transform:rotate(7deg) translateY(-10px)}}
 .opts button,.lie{animation:upp .35s both}.opts button:nth-child(2),.lie:nth-of-type(2){animation-delay:.06s}.opts button:nth-child(3),.lie:nth-of-type(3){animation-delay:.12s}.opts button:nth-child(n+4),.lie:nth-of-type(n+4){animation-delay:.18s}
+mark{background:var(--ink);color:var(--cream);padding:.02em .22em .08em;border-radius:.22em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.one{font:400 clamp(27px,8.200vw,42px)/1.32 Dela;overflow-wrap:break-word;animation:upp .5s both cubic-bezier(.2,.9,.3,1.2)}.one mark{animation:smack .45s .55s both}.one small{display:block;font:700 18px Fig;margin-bottom:10px}
+@keyframes smack{from{opacity:0;transform:scale(1.700)}}
+.prev{display:grid;gap:8px}.prev>div{background:var(--soft);border-radius:14px;padding:10px 14px;font-weight:600}
 /* val */
 .pic{display:block;width:100%;aspect-ratio:1}
 .kinds,.tiles,.cards{display:grid;gap:12px}.tiles,.cards{grid-template-columns:1fr 1fr}

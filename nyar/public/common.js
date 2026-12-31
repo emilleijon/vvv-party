@@ -80,6 +80,11 @@ function paint(cv, st) {
 }
 function mountDrawings(root, list) { $$('canvas.ritad[data-i]', root).forEach(c => { c.width = c.height = 600; paint(c, list[+c.dataset.i].v); }); }
 
+/* ---------- skrivrundor: svaret instoppat i meningen ---------- */
+const Cap = s => { s = String(s ?? ''); return s && s[0].toLocaleUpperCase('sv') + s.slice(1); };
+const gap = q => /_{3,}/.test(q || '');
+const fillIn = (q, v) => gap(q) ? esc(q).replace(/_{3,}/, () => `<mark>${esc(v)}</mark>`) : `<small>${esc(q)}</small><mark>${esc(v)}</mark>`;
+
 /* ---------- ställning & resultat ---------- */
 function standHTML(me, before) {
   return '<ol class="stand">' + S.players.map(p => { const d = before && before[p.id] ? before[p.id] - p.rank : 0; return `<li class="${p.id === me ? 'me' : ''}"><span class="r">${p.rank}</span><span><span class="pill" style="background:${p.color}">${esc(p.name)}</span>${d ? ` <span class="up">${d > 0 ? '▲ ' + d : '▼ ' + -d}</span>` : ''}${p.on ? '' : ' <span class="up">offline</span>'}</span><span class="p">${nf(p.pts)}</span></li>`; }).join('') + '</ol>';

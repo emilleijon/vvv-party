@@ -259,10 +259,15 @@ export class Party extends DurableObject {
       for (const d of it.decoys || []) if (ch.length < 4 && !by.has(norm(d))) ch.push({ v: d, by: [] });
     } else ch = Object.entries(c.ans).map(([p, a]) => ({ v: a.v, by: [p] }));
     if (it.t === 'draw') for (const a of Object.values(c.ans)) a.v = 1; // teckningarna ligger nu i choices
-    c.choices = shuffle(ch).map(x => ({ id: rid(5), ...x, v: cap(x.v) }));
+    c.choices = shuffle(ch).map(x => ({ id: rid(5), ...x, v: it.t === 'write' ? x.v : cap(x.v) }));
     c.votes = {};
     if (it.t !== 'bluff' && c.choices.length < 2) return this.reveal();
-    c.forced = 0; c.phase = 'vote'; c.start = Date.now(); c.dur = VSECS[it.t] * 1000; c.ends = c.start + c.dur; await this.arm();
+    // Skrivrundor: svaren visas ett i taget innan röstningen öppnar
+    if (it.t === 'write') { c.forced = 0; c.phase = 'one'; c.shown = 1; c.ends = null; await this.ctx.storage.deleteAlarm(); return; }
+    await this.startVote();
+  }
+  async startVote() {
+    const c = this.S.cur, it = c.it; c.forced = 0; c.phase = 'vote'; c.start = Date.now(); c.dur = VSECS[it.t] * 1000; c.ends = c.start + c.dur; await this.arm();
   }
   async reveal() {
     const S = this.S, c = S.cur; await this.ctx.storage.deleteAlarm(); c.ends = null;
@@ -293,6 +298,7 @@ export class Party extends DurableObject {
           if (c.phase === 'intro') { await this.open(); break; }
           if (c.phase === 'open' || c.phase === 'vote') { if (c.forced) return; c.ends = Date.now(); c.forced = 1; await this.arm(); break; }
           if (c.phase === 'closed') { VOTE.has(c.it.t) ? await this.toVote() : await this.reveal(); break; }
+          if (c.phase === 'one') { if (c.shown < c.choices.length) c.shown++; else await this.startVote(); break; }
           if (c.phase === 'voted') { await this.reveal(); break; }
         }
         if (S.scene === 'show') { if (S.slide < this.slides().length - 1) S.slide++; else await this.goPick(); break; }
@@ -378,7 +384,7 @@ export class Party extends DurableObject {
     if (g.t === 'clock') it.a = Math.max(2, Math.min(60, +v.a || 10));
     return it;
   }
-  stamp() { const S = this.S; return S.scene + ':' + (S.cur ? S.cur.rid + ':' + S.cur.phase + ':' + (S.cur.forced ? 1 : 0) : '') + '|' + (S.scene === 'show' ? S.slide : '') + '|' + (S.pick ? [S.pick.step, S.pick.pid, S.pick.gid].join() : ''); }
+  stamp() { const S = this.S; return S.scene + ':' + (S.cur ? S.cur.rid + ':' + S.cur.phase + ':' + (S.cur.forced ? 1 : 0) + ':' + (S.cur.shown || '') : '') + '|' + (S.scene === 'show' ? S.slide : '') + '|' + (S.pick ? [S.pick.step, S.pick.pid, S.pick.gid].join() : ''); }
   lib(ws) {
     const d = this.played();
     this.send(ws, { t: 'lib', games: this.L.games, items: Object.values(this.L.items).sort((a, b) => (a.o ?? 0) - (b.o ?? 0)), trash: (this.L.trash || []).length, secs: SECS });
@@ -401,6 +407,7 @@ export class Party extends DurableObject {
       rnd = { rid: c.rid, t: it.t, game: c.game, n: c.n, of: c.of, phase: c.phase, ends: c.ends, dur: c.dur, done: Object.keys(c.phase === 'vote' || c.phase === 'voted' ? c.votes : c.ans) };
       if (c.phase !== 'intro') Object.assign(rnd, { q: it.q, photo: it.photo, opts: it.opts, unit: it.unit, delays: c.delays, target: it.t === 'clock' ? it.a : undefined });
       if (it.t === 'geo' && c.phase !== 'intro') rnd.q = '';
+      if (c.phase === 'one') { rnd.shown = c.shown; rnd.total = c.choices.length; }
       if (c.phase === 'reveal') rnd.res = c.res;
     }
     for (const [w, a] of this.socks()) {
@@ -408,7 +415,7 @@ export class Party extends DurableObject {
       const o = { ...base };
       if (rnd) {
         o.round = { ...rnd };
-        if (c.choices && c.phase !== 'reveal') o.round.choices = c.choices.map(x => ({ id: x.id, v: x.v, mine: a.pid ? x.by.includes(a.pid) : undefined }));
+        if (c.choices && c.phase !== 'reveal') o.round.choices = (c.phase === 'one' && a.role !== 'admin' ? c.choices.slice(0, c.shown) : c.choices).map(x => ({ id: x.id, v: x.v, mine: a.pid ? x.by.includes(a.pid) : undefined }));
         // Teckningar är tunga: varje anslutning får dem en gång per runda, sedan bara id
         if (c.it.t === 'draw' && (o.round.choices || o.round.res)) {
           const strip = l => l.map(({ v, ...x }) => x);
