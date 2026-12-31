@@ -134,7 +134,7 @@ function reveal(r) {
 }
 let shot = '', was = null;
 setInterval(() => {
-  if (!S || !ME) return; const l = drawBall(false), r = S.scene === 'round' && S.round;
+  if (!S || !ME) return; drawBall(false); const r = S.scene === 'round' && S.round, l = r && r.ends ? r.ends - now() : 1; // arkadspelen har ingen tidskula, så tiden räknas här
   if (r && !S.paused && r.ends && l <= 0 && draft != null && shot !== r.rid + r.phase) { shot = r.rid + r.phase; submit(draft); }
   if (['lobby', 'show', 'break'].includes(S.scene)) lastCd();
   if (S.scene === 'midnight') { const p = toMid() > 0; $('#mw') && ($('#mw').innerHTML = midnightHTML()); if (was === true && !p) { confetti(60000); navigator.vibrate?.([200, 100, 200, 100, 600]); } was = p; }
