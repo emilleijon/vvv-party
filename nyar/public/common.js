@@ -87,7 +87,7 @@ function standHTML(me, before) {
 function what(r, res) {
   if (r.v == null && r.km == null && r.n == null && r.fool == null && !r.ok) return ['bluff', 'write', 'draw'].includes(res.t) ? '' : 'inget svar';
   switch (res.t) {
-    case 'geo': return kmf(r.km) + ' bort'; case 'near': return nf(r.v) + (r.d ? ` (${nf(r.d)} fel)` : ' – prick!'); case 'tap': return r.v + ' tryck'; case 'react': return r.v + ' ms';
+    case 'geo': return kmf(r.km) + ' bort'; case 'near': return nf(r.v) + (r.d ? ` (${nf(r.d)} fel)` : ' – prick!'); case 'tap': return `${r.v} tryck, ${r.v * 3} meter`; case 'snake': return r.v + (r.v === 1 ? ' korv' : ' korvar'); case 'flap': return r.v + (r.v === 1 ? ' flaska' : ' flaskor'); case 'react': return r.v + ' ms';
     case 'clock': return (r.v / 1000).toFixed(2).replace('.', ',') + ' s'; case 'stroop': return r.v + ' rätt'; case 'quiz': return r.ok ? 'rätt' : 'fel'; case 'who': return 'röstade på ' + P(r.v).name;
     case 'bluff': return [r.ok && 'hittade sanningen', r.fool && 'lurade ' + r.fool].filter(Boolean).join(', '); case 'write': case 'draw': return r.n + (r.n === 1 ? ' röst' : ' röster');
   } return '';

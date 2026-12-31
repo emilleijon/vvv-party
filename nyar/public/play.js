@@ -1,4 +1,4 @@
-let ME = LS.get('me', null), key = '', draft = null, sent = '', map = null, live = null, stopGame = null, pend = null;
+let hold = 0, ht, gameRid = ''; let ME = LS.get('me', null), key = '', draft = null, sent = '', map = null, live = null, stopGame = null, pend = null;
 CODE = (location.hash.slice(1) || LS.get('code', '')).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const main = $('#main'), top_ = $('#top');
 const set = (h, c = '') => { main.className = c; main.innerHTML = h; };
@@ -29,6 +29,8 @@ function render() {
   if (pend && r && r.rid === pend.rid && r.phase === pend.phase) { if ((r.phase === 'open' ? r.my : r.vote) != null) pend = null; else if (Net.last - (pend.at || 0) > 1500) { pend.at = Net.last; if (pend.once) Net.send({ t: 'ans', rid: r.rid, v: pend.v }); pend.once = 1; } } else if (pend) pend = null;
   top_.classList.remove('hide');
   top_.innerHTML = `${me ? pill(me.id) : ''}<span class="grow"></span><button id="stB" aria-label="Visa ställningen"><span class="num">${me ? nf(me.pts) + ' p · plats ' + me.rank : ''}</span></button>`; $('#stB').onclick = sheet;
+  // Låt slutanimationen i ett arkadspel spelas klart innan sidan byts
+  if (Date.now() < hold && r && r.phase !== 'reveal' && r.rid === gameRid) { clearTimeout(ht); ht = setTimeout(render, hold - Date.now() + 40); return; } hold = 0; gameRid = r?.rid;
   $('.paus')?.remove(); if (S.paused && S.scene === 'round') document.body.insertAdjacentHTML('beforeend', '<div class="paus"><div class="dela big">Paus</div><p>Tiden är stoppad och poängen är sparade.</p></div>');
   const done = r && (r.phase === 'open' ? r.my != null : r.phase === 'vote' ? r.vote != null : false);
   const k = S.scene + (r ? r.rid + r.phase + done : '') + (S.show ? S.show.i : '') + (S.pick ? [S.pick.pid, S.pick.step, S.pick.game?.id] : ''); if (k !== key) { key = k; draft = null; live = null; noFx(); stopGame?.(); stopGame = null; map?.remove(); map = null; $('.lbx')?.remove(); $('.toast')?.remove(); build(r, done); if (!$('.sheet')) scrollTo(0, 0); }
@@ -64,7 +66,7 @@ function build(r, done) {
     const cl = r.phase === 'closed' || r.phase === 'voted';
     set(`${cl ? '' : ball}<h1 class="big">${cl ? 'Tiden är ute' : 'Skickat!'}</h1>${done && r.my?.v != null && ['write', 'bluff'].includes(r.t) && r.phase === 'open' ? `<p style="font-size:20px">”${esc(r.my.v)}”</p>` : ''}<p class="mute" id="wait">${cl ? 'Håll i er.' : ''}</p>`, 'mitt'); if (!cl) live = waitLive; return;
   }
-  if (r.phase === 'open') return ({ geo, quiz, near, who, bluff: text, write: text, draw, tap, react, clock, stroop })[r.t](r, ball, qh);
+  if (r.phase === 'open') return ({ geo, quiz, near, who, bluff: text, write: text, draw, tap, react, clock, stroop, snake, flap })[r.t](r, ball, qh);
   if (r.phase === 'vote') return vote(r, ball, qh);
   if (r.phase === 'reveal') return reveal(r);
 }
@@ -97,29 +99,6 @@ function draw(r, ball, qh) {
   cv.onpointermove = e => { if (!cur) return; for (const q of e.getCoalescedEvents?.() || [e]) { const [x, y] = pt(q).map(cl), p = cur.p; if (Math.hypot(x - p.at(-2), y - p.at(-1)) > 7 && p.length < 1990 && ++tot < 4200) p.push(x, y); } upd(); }; cv.onpointerup = cv.onpointercancel = () => cur = null;
   $('#pal').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; c = +b.dataset.c; $$('#pal button').forEach(x => x.classList.toggle('on', x === b)); }; $$('.w').forEach(b => b.onclick = () => { w = +b.dataset.w; $$('.w').forEach(x => x.classList.toggle('pri', x === b)); });
   $('#un').onclick = () => { st.pop(); upd(); }; $('#go').onclick = e => { if (!st.length) return toast('Rita något först.'); if (submit(st)) e.target.disabled = true; };
-}
-function count(cb) { let n = 3, dead = false; const p = $('#pad'); p.textContent = n; const t = setInterval(() => { if (S.paused) return; if (--n > 0) p.textContent = n; else { clearInterval(t); if (!dead) cb(); } }, 800); stopGame = () => { dead = true; clearInterval(t); }; return () => dead; }
-function tap(r, ball) {
-  set(`<h2 class="q">Tryck så fort du kan!</h2><button class="pad pri" id="pad"></button>`); const p = $('#pad'); let n = 0, go = false, end = 0;
-  p.onpointerdown = e => { e.preventDefault(); if (!go) return; n++; p.firstChild.textContent = n; if (performance.now() > end) fin(); }; let to; const fin = () => { if (!go) return; go = false; clearTimeout(to); submit(n); };
-  count(() => { go = true; draft = null; p.innerHTML = '<span>0</span><small id="tl" style="font:700 18px Fig"></small>'; end = performance.now() + 10000; to = setTimeout(fin, 10000); const iv = setInterval(() => { const l = end - performance.now(); if (!go || !$('#tl')) return clearInterval(iv); $('#tl').textContent = Math.ceil(l / 1000) + ' s kvar'; }, 100); });
-}
-function react(r, ball) {
-  set(`<h2 class="q" id="ti">Vänta på grönt</h2><button class="pad" id="pad" style="background:#17130e;color:#fff6e4"></button>`); const p = $('#pad'), res = []; let st = 'x', t0 = 0, to; const dl = r.delays; let dead;
-  const arm = () => { if (dead()) return; st = 'w'; $('#ti').textContent = `Försök ${res.length + 1} av 3. Vänta på grönt.`; p.style.background = '#17130e'; p.style.color = '#fff6e4'; p.textContent = 'Vänta…'; to = setTimeout(() => { p.style.background = '#c6f135'; p.style.color = '#17130e'; p.textContent = 'TRYCK!'; requestAnimationFrame(() => { t0 = performance.now(); st = 'g'; }); }, dl[res.length]); };
-  const done = v => { res.push(v); st = 'x'; if (res.length === 3) { submit(Math.max(60, Math.min(5000, res.reduce((a, b) => a + b) / 3))); return; } to = setTimeout(arm, 1300); };
-  p.onpointerdown = e => { e.preventDefault(); if (st === 'w') { clearTimeout(to); p.textContent = 'Tjuvstart! 1 000 ms'; p.style.background = '#ff6a5c'; p.style.color = '#17130e'; done(1000); } else if (st === 'g') { const v = Math.min(5000, performance.now() - t0); p.textContent = Math.round(v) + ' ms'; done(v); } };
-  dead = count(arm); const s0 = stopGame; stopGame = () => { s0(); clearTimeout(to); };
-}
-function clock(r) {
-  const T = r.target; set(`<h2 class="q">Stoppa på exakt ${T},00 sekunder</h2><button class="pad pri" id="pad"></button><p class="mute">Klockan slutar synas efter tre sekunder.</p>`); const p = $('#pad'); let t0 = 0; const dead = count(() => { t0 = performance.now(); (function f() { if (!t0 || dead()) return; const e = performance.now() - t0; p.textContent = e < 3000 ? (e / 1000).toFixed(2).replace('.', ',') : 'STOPP'; if (e > 32000) { t0 = 0; return submit(e); } requestAnimationFrame(f); })(); });
-  p.onpointerdown = e => { e.preventDefault(); if (!t0) return; const v = performance.now() - t0; if (v < 600) return; t0 = 0; p.textContent = 'Låst'; submit(v); };
-}
-function stroop(r) {
-  const N = ['RÖD', 'BLÅ', 'GUL', 'GRÖN'], C = ['#ff5a48', '#5b9bff', '#ffd23f', '#3ddc84']; set(`<h2 class="q">Vilken färg har ordet?</h2><div class="stroop" id="pad"></div><div class="opts" style="grid-template-columns:1fr 1fr">${N.map((n, i) => `<button data-i="${i}" class="pri" disabled style="justify-content:center">${n[0] + n.slice(1).toLowerCase()}</button>`).join('')}</div><p class="num" id="sc"></p>`);
-  let a = 0, sc = 0, go = false, to, iv; const p = $('#pad'); p.style.color = '#fff6e4';
-  const nx = () => { let b; do b = Math.random() * 4 | 0; while (b === a); a = b; let w = Math.random() < .2 ? a : Math.random() * 4 | 0; p.textContent = N[w]; p.style.color = C[a]; }; const dead = count(() => { go = true; const end = performance.now() + 20000; $$('.opts button').forEach(b => b.disabled = false); nx(); to = setTimeout(() => { go = false; submit(sc); }, 20000); iv = setInterval(() => { if ($('#sc')) $('#sc').textContent = `${sc} rätt, ${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s kvar`; }, 150); }); const s0 = stopGame; stopGame = () => { s0(); clearTimeout(to); clearInterval(iv); };
-  $$('.opts button').forEach(b => b.onpointerdown = e => { e.preventDefault(); if (!go) return; if (+b.dataset.i === a) sc++; else { sc--; navigator.vibrate?.(60); } nx(); });
 }
 function vote(r, ball, qh) {
   const dr = r.t === 'draw'; set(`${ball}${ph(r)}${qh}<p class="mute">${r.t === 'bluff' ? 'Vad är sant?' : 'Rösta på den bästa'}</p><div class="${dr ? 'two' : 'opts'}">${r.choices.map((c, i) => `<button data-i="${c.id}" ${c.mine ? 'disabled' : ''} ${dr ? `aria-label="Teckning ${i + 1}"` : ''}>${dr ? `<canvas class="ritad" data-i="${i}"></canvas>` : `<span>${esc(c.v)}${c.mine ? ' (ditt)' : ''}</span>`}</button>`).join('')}</div>`);

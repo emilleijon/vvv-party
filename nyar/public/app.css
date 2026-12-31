@@ -1,4 +1,5 @@
 @font-face{font-family:Dela;src:url(/lib/dela.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Pixel;src:url(/lib/pixel.woff2) format('woff2');font-display:block}
 @font-face{font-family:Fig;src:url(/lib/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 :root{--ink:#17130e;--cream:#fff6e4;--g:#17130e;--on:#fff6e4;--off:#17130e;--mute:rgba(255,246,228,.72);--soft:rgba(255,246,228,.12)}
 .col{--on:#17130e;--off:#fff6e4;--mute:rgba(23,19,14,.78);--soft:rgba(23,19,14,.12)}
@@ -65,6 +66,9 @@ canvas.ritad{width:100%;aspect-ratio:1;background:var(--cream);border-radius:16p
 .shp b:nth-child(2){width:34vmin;height:34vmin;right:-10vmin;top:4vmin;border-width:5vmin}.shp b:nth-child(3){left:-22vmin;right:auto;top:auto;bottom:-20vmin;width:46vmin;height:46vmin}.shp b:nth-child(4){display:none}
 .wr-prog .shp b,.wr-rundor .shp b,.wr-valj .shp b{border-radius:9vmin}.wr-mini .shp b,.wr-drick .shp b{border-style:dashed}.wr-paus .shp b,.wr-kor .shp b{border-radius:50% 50% 50% 0}
 @keyframes snurr{to{transform:rotate(360deg)}}@keyframes upp{from{opacity:0;transform:translateY(36px)}}@keyframes in{from{opacity:0;transform:translateY(60px) rotate(9deg)}}
+.lane{display:grid;gap:.5rem}.lane>div{position:relative;background:var(--soft);border-radius:1rem;padding:.7rem 1.2rem;overflow:hidden;font-weight:700}.lane i{position:absolute;inset:0;width:var(--w);background:var(--c);animation:vax 1.8s both cubic-bezier(.2,.8,.2,1);animation-delay:calc(var(--i)*.12s)}.lane span{position:relative;display:flex;justify-content:space-between;gap:1rem}@keyframes vax{from{width:0}}
+.wob{animation:wob 1s infinite alternate ease-in-out}@keyframes wob{from{transform:rotate(-7deg) translateY(4px)}to{transform:rotate(7deg) translateY(-10px)}}
+.opts button,.lie{animation:upp .35s both}.opts button:nth-child(2),.lie:nth-of-type(2){animation-delay:.06s}.opts button:nth-child(3),.lie:nth-of-type(3){animation-delay:.12s}.opts button:nth-child(n+4),.lie:nth-of-type(n+4){animation-delay:.18s}
 /* val */
 .pic{display:block;width:100%;aspect-ratio:1}
 .kinds,.tiles,.cards{display:grid;gap:12px}.tiles,.cards{grid-template-columns:1fr 1fr}

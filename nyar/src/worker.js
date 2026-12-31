@@ -21,9 +21,9 @@ export default {
 };
 
 const COLORS = ['#ff6b57', '#ffc93c', '#5cc8ff', '#b79bff', '#7be08a', '#ff8fc7', '#ffa24d', '#5fe3d0', '#e7f06a', '#9fb4ff', '#f3b8a0', '#d58cff', '#a8d672', '#ff7f9f', '#8fd8e8', '#e0c08a'];
-export const TYPES = ['geo', 'quiz', 'near', 'bluff', 'who', 'write', 'draw', 'tap', 'react', 'clock', 'stroop'];
+export const TYPES = ['geo', 'quiz', 'near', 'bluff', 'who', 'write', 'draw', 'tap', 'react', 'clock', 'stroop', 'snake', 'flap'];
 const VOTE = new Set(['bluff', 'write', 'draw']);
-const SECS = { geo: 60, quiz: 20, near: 30, bluff: 60, who: 25, write: 75, draw: 90, tap: 25, react: 45, clock: 40, stroop: 35 };
+const SECS = { geo: 60, quiz: 20, near: 30, bluff: 60, who: 25, write: 75, draw: 90, tap: 25, react: 45, clock: 45, stroop: 35, snake: 65, flap: 65 };
 const VSECS = { bluff: 35, write: 35, draw: 35 };
 const GRACE = 1500;
 
@@ -98,7 +98,7 @@ export class Party extends DurableObject {
     const L = this.L;
     d.games.forEach((g, n) => {
       const x = L.games.find(y => y.id === g.id);
-      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; if (x.read == null || d.oldRead?.[g.id]?.includes(x.read)) x.read = g.read; }
+      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; if (x.read == null || d.oldRead?.[g.id]?.includes(x.read)) x.read = g.read; if (d.oldHow?.[g.id] && x.how === d.oldHow[g.id]) x.how = g.how; }
       else if (!L.gone.includes(g.id)) { const prev = d.games.slice(0, n).reverse().map(p => L.games.findIndex(y => y.id === p.id)).find(i => i >= 0); L.games.splice(prev == null ? 0 : prev + 1, 0, g); }
     });
     // Var var vi? delas en gång: andra halvan av bilderna flyttas till del 2
@@ -186,6 +186,7 @@ export class Party extends DurableObject {
       else if (it.t === 'react' && num(v, 60, 5000)) a = { v: Math.round(v) };
       else if (it.t === 'clock' && num(v, 0, 120000)) a = { v: Math.round(v) };
       else if (it.t === 'stroop' && num(v, -200, 200)) a = { v: Math.round(v) };
+      else if ((it.t === 'snake' || it.t === 'flap') && num(v, 0, 300)) a = { v: Math.round(v) };
       if (!a) return;
       a.at = now; a.left = c.ends ? Math.max(0, Math.min(1, (c.ends - now) / c.dur)) : 1;
       c.ans[pid] = a;
@@ -370,7 +371,7 @@ export class Party extends DurableObject {
     if (v.off) it.off = 1; if (v.fact) it.fact = clip(v.fact, 300); if (/^u\w+$/.test(v.photo || '')) it.photo = v.photo;
     if (v.secs !== '' && v.secs != null && Number.isFinite(+v.secs)) it.secs = Math.max(0, Math.min(600, +v.secs | 0));
     if (g.t === 'geo') { if (!it.photo) return 'Lägg till en bild.'; if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return 'Sätt nålen på kartan.'; it.lat = v.lat; it.lng = v.lng; it.name = clip(v.name, 80); }
-    else if (g.t !== 'clock' && !it.q && !['tap', 'react', 'stroop'].includes(g.t)) return 'Skriv en fråga.';
+    else if (g.t !== 'clock' && !it.q && !['tap', 'react', 'stroop', 'snake', 'flap'].includes(g.t)) return 'Skriv en fråga.';
     if (g.t === 'quiz') { const o = (v.opts || []).map((s, i) => [clip(s, 80), i]).filter(x => x[0]); if (o.length < 2) return 'Minst två svarsalternativ.'; const a = o.findIndex(x => x[1] === v.a); if (a < 0) return 'Markera rätt svar.'; it.opts = o.map(x => x[0]); it.a = a; }
     if (g.t === 'near') { if (v.a === '' || v.a == null || !Number.isFinite(+v.a)) return 'Rätt svar måste vara ett tal.'; it.a = +v.a; it.unit = clip(v.unit, 20); }
     if (g.t === 'bluff') { it.a = clip(v.a, 90); if (!it.a) return 'Skriv det sanna svaret.'; it.decoys = (v.decoys || []).map(s => clip(s, 90)).filter(Boolean).slice(0, 4); if (v.alt) it.alt = v.alt.map(s => clip(s, 90)).slice(0, 6); }

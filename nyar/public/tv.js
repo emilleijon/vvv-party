@@ -1,5 +1,5 @@
 CODE = location.hash.slice(1).toUpperCase(); const main = $('#main'); let key = '', map = null, live = null, ac = null, was = null, lastS = -1;
-const set = (h, c = '') => { main.className = c; main.innerHTML = h; };
+const ARC = ['tap', 'clock', 'react', 'stroop', 'snake', 'flap']; const set = (h, c = '') => { main.className = c; main.innerHTML = h; };
 const beep = (f, d = .12, at = 0, type = 'triangle', v = .18) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); };
 $('#snd').onclick = e => { ac = new AudioContext(); beep(660); beep(880, .2, .12); e.target.remove(); awake(); document.documentElement.requestFullscreen?.().catch(() => { }); };
 function on(m) { if (m.t === 'deny') { Net.stop = true; key = ''; $('#foot').innerHTML = ''; return set('<h1 class="big">Fel länk</h1><p class="lead">Öppna TV-länken från adminpanelen igen.</p>', 'mitt'); } if (m.t === 's') render(); }
@@ -38,7 +38,7 @@ function build(r) {
   const pics = (r.phase === 'vote' || r.phase === 'voted') && r.t === 'draw';
   let body = ''; if (r.t === 'quiz') body = `<div class="opt">${r.opts.map(o => `<div>${esc(o)}</div>`).join('')}</div>`;
   else if (pics) body = gallery(r.choices); else if (r.choices) body = `<div class="ch ${r.choices.length > 5 && !r.photo ? 'm' : ''}">${r.choices.map(c => `<div>${esc(c.v)}</div>`).join('')}</div>`;
-  else body = `<p class="lead">${{ closed: 'Alla svar är inne. Håll i er.' }[r.phase] || (['tap', 'clock', 'react', 'stroop'].includes(r.t) ? G.how : 'Svara i mobilen.')}</p>`;
+  else body = `<p class="lead">${{ closed: 'Alla svar är inne. Håll i er.' }[r.phase] || (ARC.includes(r.t) ? G.how : 'Svara i mobilen.')}</p>`; if (ARC.includes(r.t)) return set(`<div class="join"><div class="wob" style="width:24vw">${picOf({ t: r.t })}</div><div class="stack" style="gap:1.6rem"><h1 class="big">${esc(G.title)}</h1>${body}</div></div>`, 'mitt');
   set(r.photo ? `${no}<div class="split"><div>${ph(r)}</div><div class="stack" style="align-content:center">${qh}${body}</div></div>` : `${no}${qh}${body}`, pics || r.photo ? '' : 'mitt'); if (pics) mountDrawings(main, r.choices);
 }
 function gallery(l, res) { const n = l.length, W = innerWidth * .84, H = innerHeight * (res ? .52 : .6), cap = res ? 50 : 0; let best = 1, bs = 0; for (let c = 1; c <= n; c++) { const s = Math.min(W / c, H / Math.ceil(n / c) - cap); if (s > bs) bs = s, best = c; } return `<div class="gal" style="grid-template-columns:repeat(${best},${Math.floor(bs - 20)}px)">${l.map((c, i) => `<div><canvas class="ritad" data-i="${i}"></canvas>${res ? `<div class="row" style="margin-top:.4rem">${pill(c.by[0])}<b>${c.votes.length}</b></div>` : ''}</div>`).join('')}</div>`; }
@@ -51,7 +51,7 @@ function reveal(r, qh, no) {
   else if (r.t === 'who') L = `<div class="ch">${Object.entries(res.votes).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([p, n]) => `<div class="${res.top.includes(p) ? 'true' : ''}">${pill(p)} ${n} ${n === 1 ? 'röst' : 'röster'}</div>`).join('') || '<div>Ingen röstade.</div>'}</div>`;
   else if (r.t === 'bluff' || r.t === 'write') L = `<div class="ch">${res.choices.filter((c, i) => c.truth || i < 6).map(c => `<div class="${c.truth ? 'true' : ''}">${esc(c.v)}<div class="pills" style="display:inline-flex;margin-left:.8rem;vertical-align:middle">${c.truth ? '<span>Sant.</span>' : c.by.length ? c.by.map(p => pill(p)).join('') : '<span>Spelets egen lögn.</span>'}<span>${c.votes.length} ${c.votes.length === 1 ? 'röst' : 'röster'}</span></div></div>`).join('')}${res.choices.length > 7 ? '<p>Alla svar finns i mobilen.</p>' : ''}</div>`;
   else if (r.t === 'draw') { set(`${qh}${gallery(res.choices, 1)}${D}`); mountDrawings(main, res.choices); return; }
-  else L = `<p class="lead">${esc(r.game.how)}</p>`;
+  else return set(`<div class="row"><div style="width:8rem">${picOf({ t: r.t })}</div><h1 class="q">${esc(r.game.title)}</h1></div>${D}<div class="lane ch">${res.rows.filter(x => S.players.some(p => p.id === x.pid)).slice(0, 10).map((x, i) => `<div style="--c:${P(x.pid).color};--w:${Math.max(3, x.pts / 10)}%;--i:${i}"><i></i><span><b>${esc(P(x.pid).name)}</b><b>${esc(what(x, res))}${x.pts ? `, +${nf(x.pts)}` : ''}</b></span></div>`).join('')}</div>`);
   set(`${no}${qh}<div class="split"><div class="stack" style="align-content:start;overflow:hidden">${r.photo ? `<div style="height:16rem">${ph(r)}</div>` : ''}${L}${F}</div><div class="stack" style="align-content:start;overflow:hidden">${D}${list}</div></div>`);
 }
 setInterval(() => {

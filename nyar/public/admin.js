@@ -1,6 +1,6 @@
 let KEY = location.hash.slice(1) || LS.get('akey', ''), LIB = { games: [], items: [], trash: 0, secs: {} }, tab = 'styr', openG = null, facit = LS.get('facit', false), sureT = {};
-const TN = { geo: 'Bild på karta', quiz: 'Flerval', near: 'Närmast vinner', bluff: 'Bluff', who: 'Rösta på en person', write: 'Skriv och rösta', draw: 'Rita och rösta', tap: 'Trycktävling', react: 'Reflextest', clock: 'Känn klockan', stroop: 'Färgkaos' };
-const MINI = ['tap', 'react', 'stroop'], v = $('#v'), a = (op, x = {}) => { if (!Net.send({ t: 'a', op, ...x })) toast('Inte ansluten just nu.'); };
+const TN = { geo: 'Bild på karta', quiz: 'Flerval', near: 'Närmast vinner', bluff: 'Bluff', who: 'Rösta på en person', write: 'Skriv och rösta', draw: 'Rita och rösta', tap: 'Trycktävling', react: 'Reflextest', clock: 'Känn klockan', stroop: 'Färgkaos', snake: 'Arkadspel', flap: 'Arkadspel' };
+const MINI = ['tap', 'react', 'stroop', 'snake', 'flap'], v = $('#v'), a = (op, x = {}) => { if (!Net.send({ t: 'a', op, ...x })) toast('Inte ansluten just nu.'); };
 const G = id => LIB.games.find(g => g.id === id), I = id => LIB.items.find(i => i.id === id), plink = () => location.origin + '/#' + S.code, tvl = () => location.origin + '/tv#' + S.code;
 const label = i => i.t === 'geo' ? (facit ? i.name || 'Utan namn' : 'Bild') : i.q || (i.t === 'clock' ? `Stoppa på ${i.a} sekunder` : TN[i.t]);
 const played = () => new Set(S.hist.map(h => h.iid));
