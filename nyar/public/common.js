@@ -117,7 +117,7 @@ function skal(n, why) { $('.skal')?.remove(); const d = document.createElement('
 const told = new Set(LS.get('skal', [])); function tell(r, me) {
   const sip = r.res.sip; if (!sip) return; const once = k => { k = r.rid + k; if (told.has(k)) return false; told.add(k); LS.set('skal', [...told].slice(-40)); return true; };
   const l = sip.lose.find(x => x.pid === me); if (l && once('l')) skal(l.n, r.res.t === 'who' ? (l.n === 1 ? 'Du fick en röst' : `Du fick ${l.n} röster`) : 'Du kom sist');
-  for (const g of sip.give) if (g.to && g.to !== '-' && once('g' + g.pid)) { if (g.to === me) skal(g.n, P(g.pid).name + ' gav dig'); else if (g.pid !== me) toast(`${P(g.pid).name} gav ${P(g.to).name} ${sips(g.n)}.`); }
+  for (const g of sip.give) if (g.to && g.to !== '-' && once('g' + g.pid + g.to)) { if (g.to === me) skal(g.n, P(g.pid).name + ' gav dig'); else if (g.pid !== me) toast(`${P(g.pid).name} gav ${P(g.to).name} ${sips(g.n)}.`); }
 }
 const boardRows = (b, me) => '<ol class="stand">' + b.rows.map(r => `<li class="${r.pid === me ? 'me' : ''}"><span class="r">${b.rows.filter(x => x.pts > r.pts).length + 1}</span><span>${pill(r.pid)}${S.set.drink ? `<small>${r.sips ? sips(r.sips) : 'inga klunkar'}</small>` : ''}</span><span class="p">${nf(r.pts)} p</span></li>`).join('') + '</ol>';
 const boardHead = b => b.win.length ? `<div class="podd"><div class="vinn"><small>${b.win.length > 1 ? 'Delad seger' : 'Vann'}</small><b class="dela">${esc(names(b.win))}</b></div><div class="sist"><small>Sist</small><b class="dela">${esc(names(b.last))}</b></div></div>` : '<p>Alla slutade lika.</p>';

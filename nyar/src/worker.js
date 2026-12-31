@@ -38,7 +38,7 @@ export class Party extends DurableObject {
         set: { drink: true, sips: 2, geo: 25, midnight: Date.UTC(2026, 11, 31, 23) }
       };
       this.L = g.get('L') || { games: [], items: {}, gone: [], seedV: 0 };
-      this.seedKey = await ctx.storage.get('seedKey');
+      this.seedKey = await ctx.storage.get('seedKey'); this.bk = await ctx.storage.get('bk'); if (!this.bk?.b) this.bk = { b: [], f: [] };
       if (!g.get('S')) await this.save();
     });
   }
@@ -152,7 +152,7 @@ export class Party extends DurableObject {
     }
     if (at.pid && S.players[at.pid]) {
       if (m.t === 'ans') return this.answer(ws, at.pid, m, err);
-      if (m.t === 'pick') { if (S.scene === 'pick' && S.pick?.pid === at.pid && S.pick.step !== 'read') { await this.pickv(m.v); await this.save(); this.cast(); } return; }
+      if (m.t === 'pick') { if (S.scene === 'pick' && S.pick?.pid === at.pid && S.pick.step !== 'read') { await this.snapped(() => this.pickv(m.v)); await this.save(); this.cast(); } return; }
       if (m.t === 'give') { if (S.cur?.rid === m.rid && this.give(at.pid, m.to)) { await this.save(); this.cast(); } return; }
       if (m.t === 'leave') { S.players[at.pid].gone = 1; ws.serializeAttachment({}); await this.save(); return this.cast(); }
     }
@@ -192,6 +192,7 @@ export class Party extends DurableObject {
       a.at = now; a.left = c.ends ? Math.max(0, Math.min(1, (c.ends - now) / c.dur)) : 1;
       c.ans[pid] = a;
     } else return;
+    await this.drop('f');
     await this.checkAll(); await this.save(); this.cast();
   }
   async checkAll() {
@@ -210,7 +211,7 @@ export class Party extends DurableObject {
     const S = this.S, c = S.cur;
     if (!c || S.paused || !c.ends || !['open', 'vote'].includes(c.phase)) return;
     if (Date.now() < c.ends + GRACE - 60) return this.arm();
-    await this.shut(); await this.save(); this.cast();
+    if (!c.forced) { await this.stash('b', structuredClone(S)); await this.drop('f'); } await this.shut(); await this.save(); this.cast();
   }
 
   /* ---------- rundor ---------- */
@@ -277,6 +278,7 @@ export class Party extends DurableObject {
     const on = this.online(), act = new Set(part.filter(p => on.has(p) || c.ans[p] || c.votes[p] != null));
     c.res = score(c, part, S.set, act); c.res.sip.lose = c.res.sip.lose.filter(x => part.includes(x.pid));
     c.phase = 'reveal'; c.choices = null;
+    S.hist = S.hist.filter(h => h.rid !== c.rid);
     S.hist.push({ rid: c.rid, iid: c.iid, gid: c.game.id, title: c.game.title, q: clip(c.it.q || c.game.title, 60), pts: Object.fromEntries(c.res.rows.map(r => [r.pid, r.pts])), act: [...act], at: Date.now(), dr: Object.fromEntries(c.res.sip.lose.map(x => [x.pid, x.n])) });
     if (before.some(p => p.pts)) c.res.before = Object.fromEntries(before.map(p => [p.id, p.rank]));
   }
@@ -301,8 +303,39 @@ export class Party extends DurableObject {
     l.forEach((p, i) => p.rank = i && l[i - 1].pts === p.pts ? l[i - 1].rank : i + 1); return l;
   }
 
+  /* ---------- tillbaka och framåt ---------- */
+  // Inom ett spel är det bara att bläddra: poäng och gissningar ligger kvar. Backar man till före spelet tas dess poäng bort.
+  inGame(s = this.S) { return s.scene === 'board' ? s.board : s.cur && s.cur.phase !== 'intro' ? s.cur.game.id : null; }
+  async stash(k, s) {
+    const b = this.bk; try { await this.ctx.storage.put(k + b[k].length, { S: s, at: Date.now() }); } catch (e) { return console.log('stash', e.message); }
+    b[k].push(this.inGame(s) || ''); await this.ctx.storage.put('bk', b);
+  }
+  async unstash(k) { const b = this.bk; if (!b[k].length) return; b[k].pop(); const id = k + b[k].length, u = await this.ctx.storage.get(id); await this.ctx.storage.delete(id); await this.ctx.storage.put('bk', b); return u; }
+  async drop(k) { const b = this.bk; if (!b[k].length) return; for (let i = 0; i < b[k].length; i++) await this.ctx.storage.delete(k + i); b[k] = []; await this.ctx.storage.put('bk', b); }
+  async snapped(fn) { const s = structuredClone(this.S), was = this.stamp(), n = s.hist.length; this.quiet = 1; try { await fn(); } finally { this.quiet = 0; } if (this.stamp() !== was || this.S.hist.length !== n) { await this.stash('b', s); await this.drop('f'); } this.cast(); } // skickas först när steget är sparat
+  loses() { const g = this.inGame(); return !!g && this.bk.b.at(-1) !== g && (this.roundsOf(g).length > 0 || Object.keys(this.S.cur?.ans || {}).length > 0); }
+  async restore(u) {
+    const now = this.S, S = this.S = { ...u.S, players: now.players, set: now.set, canUndo: now.canUndo, canUndoL: now.canUndoL }, c = S.cur, o = now.cur, g = this.inGame();
+    const have = new Map(now.hist.map(h => [h.rid, h])), old = new Set(S.hist.map(h => h.rid)); S.hist = [...S.hist.map(h => have.get(h.rid) || h), ...now.hist.filter(h => !old.has(h.rid) && g && h.gid === g)];
+    if (c && c.phase === 'intro') c.rid = rid(8); // före spelet: börja om på riktigt
+    if (c && o && o.rid === c.rid) { c.ans = { ...o.ans, ...c.ans }; if (c.phase === 'vote' && ['vote', 'voted'].includes(o.phase)) c.votes = { ...o.votes, ...c.votes }; }
+    if (c) c.forced = 0;
+    if (c?.ends && !S.paused) { const d = Date.now() - u.at; c.start += d; c.ends = Math.max(c.ends + d, Date.now() + 15000); c.dur = Math.max(c.dur, 15000); }
+    for (const [w, a] of this.socks()) if (a.art) { delete a.art; w.serializeAttachment(a); }
+    await this.arm();
+  }
+  async stepBack() { const g = this.inGame(), s = structuredClone(this.S), u = await this.unstash('b'); if (!u) return; await this.restore(u); if (g && this.inGame() === g) await this.stash('f', s); else await this.drop('f'); }
+  async stepOn() { const s = structuredClone(this.S), u = await this.unstash('f'); if (!u) return; await this.restore(u); await this.stash('b', s); }
+
   /* ---------- admin ---------- */
   async admin(ws, m) {
+    if (m.op === 'undo') { if (m.at && m.at !== this.stamp()) return; await this.stepBack(); await this.save(); return this.cast(); }
+    if (m.op === 'next' && this.bk.f.length) { if (m.at && m.at !== this.stamp()) return; await this.stepOn(); await this.save(); return this.cast(); }
+    if (['next', 'start', 'scene', 'show', 'pick', 'choose', 'pickv', 'back', 'skip', 'undoRound'].includes(m.op)) return this.snapped(() => this.op(ws, m));
+    if (m.op === 'reset' || m.op === 'undoReset') { await this.drop('b'); await this.drop('f'); }
+    return this.op(ws, m);
+  }
+  async op(ws, m) {
     const S = this.S, L = this.L, c = S.cur; let lib = false;
     const inRound = S.scene === 'round' && c;
     switch (m.op) {
@@ -413,6 +446,7 @@ export class Party extends DurableObject {
 
   /* ---------- vyer ---------- */
   cast(skip) {
+    if (this.quiet) return;
     const S = this.S, on = this.online(), tab = this.table(), now = Date.now(), c = S.cur;
     if (skip) { const a = skip.deserializeAttachment?.() || {}; if (a.pid && !this.socks().some(([w, x]) => w !== skip && x.pid === a.pid)) on.delete(a.pid); }
     const players = tab.map(p => ({ ...p, on: on.has(p.id) }));
@@ -449,7 +483,7 @@ export class Party extends DurableObject {
       if (a.role === 'tv') { o.code = S.code; o.tv = 1; }
       if (a.role === 'admin') {
         const nx = S.gid && !(S.done || []).includes(S.gid) && this.nextIn(S.gid);
-        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, seen: !!S.seen, hasPick: !!S.pick, left: this.left('prog').length + this.left('mini').length, done: S.done || [], turns: S.turns || {}, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, owed: this.owed().map(g => g.pid), bd: !!S.gid && this.roundsOf(S.gid).length > 1, vote: c ? VOTE.has(c.it.t) : false,
+        Object.assign(o, { code: S.code, stamp: this.stamp(), hist: S.hist.map(h => ({ rid: h.rid, iid: h.iid, title: h.title, q: h.q })), gone: Object.values(S.players).filter(p => p.gone).map(p => ({ id: p.id, name: p.name })), next: nx ? { id: nx.id } : null, cur: c ? c.phase : null, seen: !!S.seen, hasPick: !!S.pick, left: this.left('prog').length + this.left('mini').length, done: S.done || [], turns: S.turns || {}, gid: S.gid, canUndo: !!S.canUndo, canUndoL: !!S.canUndoL, iid: c?.iid, forced: !!c?.forced, canBack: this.bk.b.length > 0, fwd: this.bk.f.length, loses: this.loses(), owed: this.owed().map(g => g.pid), bd: !!S.gid && this.roundsOf(S.gid).length > 1, vote: c ? VOTE.has(c.it.t) : false,
           ans: c && S.scene === 'round' ? Object.fromEntries(Object.entries(c.ans).map(([p, x]) => [p, c.it.t === 'draw' ? { v: 1 } : { v: x.v, lat: x.lat, lng: x.lng }])) : {},
           ch: c?.choices && S.scene === 'round' ? c.choices.map(x => ({ id: x.id, by: x.by, truth: x.truth, votes: Object.keys(c.votes).filter(p => c.votes[p] === x.id) })) : null, tvs: this.socks().filter(([, x]) => x.role === 'tv').length });
       }

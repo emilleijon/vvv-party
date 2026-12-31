@@ -24,6 +24,7 @@ function draw() {
 }
 function step() {
   const r = S.round, nx = S.next && I(S.next.id), pk = S.pick;
+  if (S.fwd) return ['Framåt igen', 1];
   if (S.scene === 'show') return [S.show.i < S.show.n - 1 ? 'Nästa sida' : 'Välj vem som börjar', 1];
   if (S.scene === 'break') return ['Fortsätt kvällen', 1];
   if (pk) return pk.step === 'who' ? ['Slumpa en spelare', S.players.some(p => p.on) ? 1 : 0] : pk.step === 'read' ? [`Starta ${pk.game.title}`, 1] : [`Väntar på ${P(pk.pid).name}`, 0];
@@ -39,15 +40,15 @@ function step() {
 }
 function dock() {
   const [t, f] = step(), b = $('#mainB'); b.textContent = t; b.disabled = f === 0; b.onclick = () => f === 1 ? a('next', { at: S.stamp }) : f && f();
-  const r = S.round, s = [], live = r && r.phase !== 'reveal';
+  const r = S.round, s = [], live = r && r.phase !== 'reveal'; if (S.canBack) s.push(['undo', 'Tillbaka']);
   if (r?.ends && !S.paused) s.push(['time', '+15 s']); if (live && !S.paused) s.push(['pause', 'Pausa']); if (S.cur && S.cur !== 'reveal') s.push(['skip', 'Hoppa över']);
   if (S.owed.length) s.push(['nogive', 'Hoppa över utdelningen']);
-  if (r?.phase === 'reveal' || S.scene === 'board' || S.scene === 'midnight' || S.scene === 'end') s.push(['score', 'Ställning']); if (S.scene === 'show') { if (S.show.i) s.push(['prevSlide', 'Förra sidan']); s.push(['pick', 'Hoppa över introt']); } if (S.scene === 'lobby' && S.seen) s.push(['show', 'Visa introt']);
+  if (r?.phase === 'reveal' || S.scene === 'board' || S.scene === 'midnight' || S.scene === 'end') s.push(['score', 'Ställning']); if (S.scene === 'show') { s.push(['pick', 'Hoppa över introt']); } if (S.scene === 'lobby' && S.seen) s.push(['show', 'Visa introt']);
   if (S.next && !live && !S.pick && ['round', 'score'].includes(S.scene)) s.push(['endb', 'Avsluta blocket']); if (S.pick && S.pick.step !== 'who') s.push(['pick', 'Byt spelare']); if (S.seen && !live && !['break', 'show', 'lobby', 'end'].includes(S.scene)) s.push(['break', 'Ta paus']);
   if (['score', 'end', 'midnight', 'break', 'board'].includes(S.scene)) s.push(['lobby', 'Väntrum']); if (!['midnight', 'show'].includes(S.scene)) s.push(['midnight', 'Nedräkning']); if (['score', 'midnight', 'break'].includes(S.scene) && S.hist.length && (S.left || S.scene !== 'score')) s.push(['end', 'Kora vinnare']);
   const h = s.map(([k, n]) => `<button class="sm" data-d="${k}" data-k="d${k}">${n}</button>`).join(''), el = $('#sub'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
 }
-$('#sub').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const k = b.dataset.d; if (k === 'time') a('time', { s: 15 }); else if (['pause', 'show', 'pick', 'prevSlide', 'nogive'].includes(k)) a(k); else if (k === 'endb') a('pick', { end: 1 }); else if (k === 'skip') sure(b, 'Säker? Inga poäng', () => a('skip')); else if (k === 'end') sure(b, 'Visa vinnaren nu?', () => a('scene', { v: k })); else a('scene', { v: k }); };
+$('#sub').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const k = b.dataset.d; if (k === 'undo') { const u = () => a('undo', { at: S.stamp }); S.loses ? sure(b, 'Säker? Spelets poäng tas bort', u) : u(); } else if (k === 'time') a('time', { s: 15 }); else if (['pause', 'show', 'pick', 'prevSlide', 'nogive'].includes(k)) a(k); else if (k === 'endb') a('pick', { end: 1 }); else if (k === 'skip') sure(b, 'Säker? Inga poäng', () => a('skip')); else if (k === 'end') sure(b, 'Visa vinnaren nu?', () => a('scene', { v: k })); else a('scene', { v: k }); };
 
 function fac(i) { switch (i.t) { case 'geo': return ''; case 'quiz': return i.opts[i.a]; case 'near': return nf(i.a) + ' ' + (i.unit || ''); case 'bluff': return i.a; } return ''; }
 const FN = { lobby: 'Väntrummet visas', score: 'Ställningen visas', board: 'Spelet är klart, resultatet visas', midnight: 'Nedräkningen visas', end: 'Vinnaren visas', break: 'Paus' }, PN = { intro: 'Reglerna visas', open: 'Alla svarar', closed: 'Svaren är inne', one: 'Svaren visas ett i taget', vote: 'Alla röstar', voted: 'Rösterna är inne', reveal: 'Facit visas' };
