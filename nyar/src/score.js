@@ -31,6 +31,7 @@ export function score(c, part, set, act = new Set(part)) {
     for (const r of rows) if (A[r.pid]) r.v = A[r.pid].v;
     if (it.t === 'clock') { out.a = it.a * 1000; rank(a => Math.abs(a.v - out.a), true); }
     else rank(a => a.v, it.t === 'react');
+    if (['tap', 'stroop', 'snake', 'flap'].includes(it.t)) for (const r of rows) if (!(r.v > 0)) r.pts = 0; // noll är noll, även om alla fick det
   }
   rows.sort((a, b) => b.pts - a.pts);
   klunkar(c, out, act, set);

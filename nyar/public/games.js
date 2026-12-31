@@ -29,7 +29,7 @@ function arcade(name, o) {
     o.frame(g, g.pre ? 0 : dt / 1000);
     ps = ps.filter(p => (p.l -= dt / 1000) > 0); for (const p of ps) { p.x += p.vx * dt / 1000; p.y += p.vy * dt / 1000; p.vy += 190 * dt / 1000; g.r(p.c, p.x, p.y, p.z, p.z); }
     fl = fl.filter(p => (p.l -= dt / 1000) > 0); for (const p of fl) { p.y -= 16 * dt / 1000; g.txt(p.s, p.x, p.y, p.c, p.z); }
-    if (g.pre) { x.fillStyle = 'rgba(23,19,14,.72)'; x.fillRect(-9, -9, W + 18, H + 18); g.txt(name, W / 2, H * .24, '#ffd23f', 12); o.hint.split('|').forEach((s, i) => g.txt(s, W / 2, H * .24 + 24 + i * 12, '#fff', 7)); const c = 3 - Math.floor(e / 800); if (c !== cnt) { cnt = c; blip(330, .09); } g.txt(String(c), W / 2, H * .6, '#fff', 32); } else if (cnt) { cnt = 0; blip(880, .2); g.say('KÖR!', W / 2, H * .5, '#fff', 20, .5); }
+    if (g.pre) { x.fillStyle = 'rgba(23,19,14,.72)'; x.fillRect(-9, -9, W + 18, H + 18); g.txt(name, W / 2, H * .24, '#ffd23f', 12); o.hint.split('|').forEach((s, i) => g.txt(s, W / 2, H * .24 + 24 + i * 12, '#fff', 7)); const c = 3 - Math.floor(e / 800); if (c !== cnt) { cnt = c; blip(330, .09); } g.txt(String(c), W / 2, H * .6, '#fff', 32); } else if (cnt) { cnt = 0; if (o.zero) draft ??= 0; blip(880, .2); g.say('KÖR!', W / 2, H * .5, '#fff', 20, .5); }
     x.fillStyle = 'rgba(0,0,0,.10)'; for (let y = 0; y < H; y += 2) x.fillRect(0, y, W, .7);
   })();
   stopGame = () => { run = false; removeEventListener('keydown', key); }; return g;
@@ -42,7 +42,7 @@ function tap(r) {
   const bottle = (g, x, y, cork) => { g.r('#0f3d24', x - 14, y - 54, 28, 54); g.r('#1f7a44', x - 13, y - 53, 24, 52); g.r('#3aa566', x - 10, y - 50, 4, 44); g.r('#1f7a44', x - 9, y - 61, 18, 8); g.r('#d8a522', x - 6, y - 82, 12, 22); g.r('#ffd23f', x - 4, y - 82, 3, 22); g.r('#fff6e4', x - 13, y - 38, 26, 20); g.r('#ff4b3e', x - 9, y - 33, 18, 3); g.r('#17130e', x - 7, y - 27, 14, 2); if (cork) crk(g, x, y - 90, 0); };
   const crk = (g, x, y, s) => { if (s % 2) { g.r('#8a5a33', x - 5, y, 11, 7); g.r('#c98b4a', x - 4, y + 1, 9, 5); } else { g.r('#8a5a33', x - 4, y - 1, 8, 10); g.r('#c98b4a', x - 3, y, 6, 8); g.r('#8a5a33', x - 5, y - 2, 10, 3); } };
   arcade('KORKEN', {
-    hint: 'SKAKA FLASKAN!|TRYCK SÅ FORT DU KAN', down(g, x, y) { if (g.t >= D) return; n++; draft = n; jig = 1; hit = performance.now(); blip(180 + n * 6, .05); if (n % 3 === 0) g.burst(g.W / 2, g.H - 112, ['#fff', '#ffe9a8'], 4, 40); if (n % 20 === 0) { g.say(any(['OJ!', 'MER!', 'HERREGUD', 'DET BUBBLAR', 'AKTA TAKET']), g.W / 2, 60, '#ffd23f', 10); g.shake(3); } },
+    zero: 1, hint: 'SKAKA FLASKAN!|TRYCK SÅ FORT DU KAN', down(g, x, y) { if (g.t >= D) return; n++; draft = n; jig = 1; hit = performance.now(); blip(180 + n * 6, .05); if (n % 3 === 0) g.burst(g.W / 2, g.H - 112, ['#fff', '#ffe9a8'], 4, 40); if (n % 20 === 0) { g.say(any(['OJ!', 'MER!', 'HERREGUD', 'DET BUBBLAR', 'AKTA TAKET']), g.W / 2, 60, '#ffd23f', 10); g.shake(3); } },
     frame(g, dt) {
       const pr = 1 - Math.exp(-n / 45);
       if (!fly) {
@@ -116,7 +116,7 @@ function stroop() {
   const N = ['RÖD', 'BLÅ', 'GUL', 'GRÖN'], C = ['#ff5a48', '#5b9bff', '#ffd23f', '#3ddc84'], D = 20000; let a = 0, w = 0, sc = 0, cb = 0, ord = [0, 1, 2, 3], pop = 0, right = 0, bad = 0; const nx = () => { let b; do b = Math.random() * 4 | 0; while (b === a); a = b; w = Math.random() < .2 ? a : Math.random() * 4 | 0; pop = 1; }; nx();
   const box = (g, i) => [6 + i % 2 * 76, g.H - 86 + (i / 2 | 0) * 42, 72, 38];
   arcade('FÄRGKAOS', {
-    hint: 'VILKEN FÄRG|HAR ORDET?|STRUNTA I TEXTEN', down(g, x, y) {
+    zero: 1, hint: 'VILKEN FÄRG|HAR ORDET?|STRUNTA I TEXTEN', down(g, x, y) {
       if (g.t >= D) return; for (let i = 0; i < 4; i++) { const [bx, by, bw, bh] = box(g, i); if (x < bx - 2 || x > bx + bw + 2 || y < by - 2 || y > by + bh + 2) continue;
         if (ord[i] === a) { sc++; cb++; right++; blip(400 + Math.min(cb, 14) * 60, .08); g.burst(g.W / 2, 84, [C[a], '#fff'], 10, 80); if (cb % 5 === 0) { g.say('KOMBO X' + cb, g.W / 2, 60, '#ffd23f', 12); g.shake(3); } if (right % 7 === 0) { const o = ord.join(); do ord.sort(() => Math.random() - .5); while (ord.join() === o); g.say('KNAPPARNA FLYTTAR!', g.W / 2, g.H - 102, '#fff', 7, 1); blip(300, .2, 'triangle', .08, 900); } }
         else { sc--; cb = 0; bad = 1; g.shake(6); blip(110, .25, 'sawtooth', .07); navigator.vibrate?.(60); g.say(any(['NEJ', 'FEL', 'LÄS INTE!', 'HJÄRNAN...']), g.W / 2, 60, '#ff5a48', 11); } draft = sc; nx(); return; }
@@ -136,7 +136,7 @@ function snake() {
   const D = 45000, L = '#a3b84a', K_ = '#26330d', Q = 15, Z = 9, ox = 12, oy = 24; let s, d, q, f, sc, best = 0, step, acc, dead = 0, sx = null; const food = () => { do f = [Math.random() * Q | 0, Math.random() * Q | 0]; while (s.some(p => p[0] === f[0] && p[1] === f[1])); }, reset = () => { s = [[5, 7], [4, 7], [3, 7]]; d = [1, 0]; q = []; sc = 0; step = 165; acc = 0; food(); }; reset(); if (location.hostname === '127.0.0.1') window.ARC = () => ({ s, d, f, q, Q, dead, best });
   const turn = n => { const l = q.at(-1) || d; if (q.length < 3 && l[0] !== -n[0] && l[1] !== -n[1] && (l[0] !== n[0] || l[1] !== n[1])) { q.push(n); blip(240, .03, 'square', .03); } }, pad = g => { const cy = oy + Q * Z + 10, m = (g.H - cy) / 2 + cy, u = Math.min(22, (g.H - cy) / 3 - 1); return [[[0, -1], 80, m - u, u, '2'], [[-1, 0], 80 - 40, m, u, '4'], [[1, 0], 80 + 40, m, u, '6'], [[0, 1], 80, m + u, u, '8']]; };
   arcade('MASKEN', {
-    hint: 'ÄT KORV. KROCKA INTE.|SVEP ELLER TRYCK|PÅ KNAPPARNA', down(g, x, y) { if (y > oy + Q * Z + 6) { const p = pad(g).sort((a, b) => Math.hypot((x - a[1]) * .7, y - a[2]) - Math.hypot((x - b[1]) * .7, y - b[2]))[0]; turn(p[0]); sx = null; } else sx = [x, y]; },
+    zero: 1, hint: 'ÄT KORV. KROCKA INTE.|SVEP ELLER TRYCK|PÅ KNAPPARNA', down(g, x, y) { if (y > oy + Q * Z + 6) { const p = pad(g).sort((a, b) => Math.hypot((x - a[1]) * .7, y - a[2]) - Math.hypot((x - b[1]) * .7, y - b[2]))[0]; turn(p[0]); sx = null; } else sx = [x, y]; },
     move(g, x, y) { if (!sx) return; const a = x - sx[0], b = y - sx[1]; if (Math.max(Math.abs(a), Math.abs(b)) < 9) return; turn(Math.abs(a) > Math.abs(b) ? [Math.sign(a), 0] : [0, Math.sign(b)]); sx = [x, y]; },
     key(g, k, e) { const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k]; if (m) { e.preventDefault(); turn(m); } },
     frame(g, dt) {
@@ -154,7 +154,7 @@ function flap() {
   const D = 45000; let y, vy, pipes, dist, sc, best = 0, dead = 0, wing = 0; const reset = () => { y = 90; vy = -110; pipes = []; dist = 0; sc = 0; }; reset(); if (location.hostname === '127.0.0.1') window.ARC = () => ({ y, vy, pipes, dead, sc, best }); const jump = () => { vy = -128; wing = 1; blip(520, .07, 'triangle', .09, 760); };
   const bot = (g, x, y, h, up) => { const c = up ? -1 : 1, R = (q, dx, a, w, b) => { const yy = up ? y - a - b : y + a; g.r(q, x + dx, yy, w, b); }; R('#0f3d24', -1, 26, 28, h); R('#1f7a44', 0, 26, 26, h); R('#3aa566', 3, 28, 4, h); R('#1f7a44', 5, 20, 16, 7); R('#d8a522', 7, 3, 12, 18); R('#ffd23f', 9, 3, 3, 18); R('#c98b4a', 8, 0, 10, 4); R('#fff6e4', 0, 42, 26, 16); R('#ff4b3e', 4, 47, 18, 3); };
   arcade('FLAXA HEM', {
-    hint: 'EN MÅS SKA HEM|FRÅN KROGEN.|TRYCK FÖR ATT FLAXA', down(g) { if (g.over) return; if (dead) { if (g.t > dead) { dead = 0; reset(); jump(); } } else jump(); }, key(g, k, e) { if (k === ' ') { e.preventDefault(); this.down(g); } },
+    zero: 1, hint: 'EN MÅS SKA HEM|FRÅN KROGEN.|TRYCK FÖR ATT FLAXA', down(g) { if (g.over) return; if (dead) { if (g.t > dead) { dead = 0; reset(); jump(); } } else jump(); }, key(g, k, e) { if (k === ' ') { e.preventDefault(); this.down(g); } },
     frame(g, dt) {
       const fl = g.H - 16; if (!g.over && dt) {
         if (!dead) { vy += 390 * dt; y += vy * dt; const v = Math.min(92, 58 + sc * 2); dist += v * dt; for (const p of pipes) p.x -= v * dt; if (!pipes.length || pipes.at(-1).x < g.W - 88) pipes.push({ x: g.W + 8, c: rnd(68, fl - 58), gap: Math.max(58, 84 - sc * 1.5) }); pipes = pipes.filter(p => p.x > -34); for (const p of pipes) { if (!p.ok && p.x + 26 < 34) { p.ok = 1; sc++; if (sc > best) { best = sc; draft = best; } blip(880, .07); if (sc % 5 === 0) g.say(any(['SNART HEMMA', 'KEBAB?', 'SNYGGT!', 'RINGER EXET']), g.W / 2, 50, '#ffd23f', 9); } if (p.x < 52 && p.x + 26 > 32 && (y < p.c - p.gap / 2 || y + 13 > p.c + p.gap / 2)) hit(g); } if (y > fl - 14 || y < -20) hit(g); } else { vy += 390 * dt; y = Math.min(fl - 12, y + vy * dt); }
