@@ -5,7 +5,7 @@ $('#snd').onclick = e => { ac = new AudioContext(); beep(660); beep(880, .2, .12
 function on(m) { if (m.t === 'deny') { Net.stop = true; key = ''; $('#foot').innerHTML = ''; return set('<h1 class="big">Fel länk</h1><p class="lead">Öppna TV-länken från adminpanelen igen.</p>', 'mitt'); } if (m.t === 's') render(); }
 function render() {
   theme(); const r = S.scene === 'round' ? S.round : null; $('.paus')?.remove(); if (S.paused && r) document.body.insertAdjacentHTML('beforeend', '<div class="paus"><div class="dela big">Paus</div><p class="lead">Tiden är stoppad och poängen är sparade.</p></div>');
-  const k = S.scene + (r ? r.rid + r.phase : ''); if (k !== key) { const first = !key; key = k; live = null; map?.remove(); map = null; noFx(); build(r); fit(); setTimeout(fit, 250); if (!first && r) { if (r.phase === 'open') { beep(520); beep(780, .18, .1); } if (r.phase === 'closed' || r.phase === 'voted') beep(200, .5, 0, 'sawtooth', .1); if (r.phase === 'reveal') [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, i * .1)); } }
+  const k = S.scene + (r ? r.rid + r.phase : '') + (S.show ? S.show.i : '') + (S.pick ? [S.pick.pid, S.pick.step, S.pick.game?.id] : ''); if (k !== key) { const first = !key; key = k; live = null; map?.remove(); map = null; noFx(); build(r); fit(); setTimeout(fit, 250); if (!first && r) { if (r.phase === 'open') { beep(520); beep(780, .18, .1); } if (r.phase === 'closed' || r.phase === 'voted') beep(200, .5, 0, 'sawtooth', .1); if (r.phase === 'reveal') [523, 659, 784, 1047].forEach((f, i) => beep(f, .3, i * .1)); } }
   live?.(); const f = $('#foot'); if (r && ['open', 'vote'].includes(r.phase)) f.innerHTML = S.players.length > 12 ? `<b style="font-size:1.7rem">${r.done.length} av ${S.players.filter(p => p.on || r.done.includes(p.id)).length} har svarat</b>` : S.players.filter(p => p.on || r.done.includes(p.id)).map(p => pill(p.id, r.done.includes(p.id) ? '' : 'dim')).join('') + '<span class="mute">Ifylld = har svarat</span>'; else f.innerHTML = '';
 }
 const standCols = b => `<div class="cols"><div>${standHTML(null, b)}</div></div>`;
@@ -20,6 +20,13 @@ function build(r) {
   if (S.scene === 'lobby') {
     const u = location.origin + '/#' + S.code, q = qrcode(0, 'M'); q.addData(u); q.make();
     set(`<div class="join"><div class="qr">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><div class="stack" style="gap:1.6rem"><h1 class="big">Tolvslaget</h1><p class="lead">Skanna koden med mobilen, eller gå till <b>${esc(location.host)}</b> och skriv:</p><div class="dela kod">${esc(S.code)}</div><div class="pills" id="pl"></div><p class="mute lead">Kvar av 2026: <b class="num" id="cd2"></b></p></div></div>`, 'mitt'); live = () => $('#pl').innerHTML = S.players.filter(p => p.on).map(p => pill(p.id)).join('') || '<span class="mute">Ingen har gått med än.</span>'; return;
+  }
+  if (S.scene === 'show') { set(slideHTML()); countUp(main); beep(392 + S.show.i * 55, .25); return; }
+  if (S.scene === 'break') { set(`<div class="join"><div style="width:24vw"><svg class="pic" viewBox="0 0 100 100">${PIC.paus}</svg></div><div class="stack" style="gap:1.6rem"><h1 class="big">Paus</h1><p class="lead">Poängen är sparade. Vi fortsätter precis där vi var.</p><p class="lead mute">Kvar av 2026: <b class="num" id="cd2"></b></p></div></div>`, 'mitt'); return; }
+  if (S.scene === 'pick') {
+    const p = S.pick; if (p.step === 'who') return set('<h1 class="big">Vem får välja?</h1><p class="lead">En av er får strax bestämma åt alla. Se oskyldig ut.</p>', 'mitt');
+    beep(p.step === 'read' ? 784 : 587, .25); if (p.step === 'read') return set(`${readHTML()}<p class="lead">Lyssna nu. Det här läses högt.</p>`, 'mitt');
+    set(`<div class="row"><span class="pill" style="background:${P(p.pid).color};font-size:2.6rem">${esc(P(p.pid).name)}</span><h1 style="font-size:2.8rem">${{ kind: 'bestämmer!', prog: 'väljer kort', mini: 'väljer minigame' }[p.step]}</h1></div>${pickHTML(false)}`); return;
   }
   if (S.scene === 'score') { set('<h1 class="big" style="font-size:4.4rem">Ställning</h1><div id="st"></div>'); live = () => { $('#st').innerHTML = standCols(); fixCols(); fit(); }; return; }
   if (S.scene === 'midnight') return set(`<div id="mw">${midnightHTML()}</div>`, 'mitt nat');

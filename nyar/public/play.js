@@ -31,10 +31,19 @@ function render() {
   top_.innerHTML = `${me ? pill(me.id) : ''}<span class="grow"></span><button id="stB" aria-label="Visa ställningen"><span class="num">${me ? nf(me.pts) + ' p · plats ' + me.rank : ''}</span></button>`; $('#stB').onclick = sheet;
   $('.paus')?.remove(); if (S.paused && S.scene === 'round') document.body.insertAdjacentHTML('beforeend', '<div class="paus"><div class="dela big">Paus</div><p>Tiden är stoppad och poängen är sparade.</p></div>');
   const done = r && (r.phase === 'open' ? r.my != null : r.phase === 'vote' ? r.vote != null : false);
-  const k = S.scene + (r ? r.rid + r.phase + done : ''); if (k !== key) { key = k; draft = null; live = null; noFx(); stopGame?.(); stopGame = null; map?.remove(); map = null; $('.lbx')?.remove(); $('.toast')?.remove(); build(r, done); if (!$('.sheet')) scrollTo(0, 0); }
+  const k = S.scene + (r ? r.rid + r.phase + done : '') + (S.show ? S.show.i : '') + (S.pick ? [S.pick.pid, S.pick.step, S.pick.game?.id] : ''); if (k !== key) { key = k; draft = null; live = null; noFx(); stopGame?.(); stopGame = null; map?.remove(); map = null; $('.lbx')?.remove(); $('.toast')?.remove(); build(r, done); if (!$('.sheet')) scrollTo(0, 0); }
   live?.();
 }
 function sheet() { $('.sheet')?.remove(); const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div class="stack"><div class="row"><h2 class="grow" style="font-size:30px">Ställning</h2><button id="cl">Stäng</button></div>${standHTML(ME.pid)}<button id="lv" style="justify-self:start">Lämna spelet</button></div>`; document.body.append(d); $('#cl').onclick = () => d.remove(); $('#lv').onclick = e => { if (!e.target.dataset.s) { e.target.dataset.s = 1; e.target.textContent = 'Tryck igen för att lämna'; return; } Net.send({ t: 'leave' }); ME = null; LS.set('me', null); d.remove(); joinView('Poängen finns kvar om du går med igen med samma namn.'); }; }
+
+function pick() {
+  const p = S.pick, mine = p.pid === ME.pid;
+  if (p.step === 'who') return set(`<h1 class="big">Vem får välja?</h1><p class="mute" style="font-size:19px">En av er får strax bestämma åt alla. Se oskyldig ut.</p>`, 'mitt');
+  if (p.step === 'read') return set(`${readHTML()}<p style="font-size:19px">Lyssna nu. Det här läses högt.</p>`, 'mitt');
+  const ask = { kind: 'Vad gör vi nu?', prog: 'Välj ett kort', mini: 'Välj ett minigame' }[p.step];
+  set(`${mine ? `<h1 style="font-size:34px">${p.step === 'kind' ? 'Du bestämmer!' : ask}</h1>${p.step === 'kind' ? `<p style="font-size:19px">${ask}</p>` : ''}` : `<div class="row">${pill(p.pid)}<b style="font-size:19px">${{ kind: 'bestämmer nu', prog: 'väljer kort', mini: 'väljer minigame' }[p.step]}</b></div>`}${pickHTML(mine)}${mine && p.step !== 'kind' ? '<button data-p="back">Tillbaka</button>' : ''}`);
+  if (mine) { if (p.step === 'kind') navigator.vibrate?.([80, 60, 160]); $$('[data-p]', main).forEach(b => b.onclick = () => { if (Net.send({ t: 'pick', v: b.dataset.p })) $$('[data-p]', main).forEach(x => x.disabled = x !== b); else toast('Ansluter igen. Prova om en sekund.'); }); }
+}
 
 const waitLive = () => { const el = $('#wait'); if (el) { const r = S.round, w = S.players.filter(p => p.on && !r.done.includes(p.id)); el.textContent = w.length ? 'Väntar på ' + (w.length > 4 ? w.length + ' till' : names(w.map(p => p.id))) + '.' : 'Alla är klara.'; } };
 const lastCd = () => { const el = $('#cd2'); if (el) el.textContent = toMid() > 0 ? cd(toMid()) : 'Gott nytt!'; };
@@ -42,6 +51,9 @@ const lastCd = () => { const el = $('#cd2'); if (el) el.textContent = toMid() > 
 const seg = (t, h) => h ? `<section class="seg"><h3>${esc(t)}</h3>${h}</section>` : '';
 function build(r, done) {
   if (S.scene === 'lobby') { set(`<h1 class="big">Du är med!</h1><p class="mute">Lägg inte ifrån dig mobilen för långt bort. Spelet startar snart.</p><div class="stack"><p>Kvar av 2026</p><div class="dela num" id="cd2" style="font-size:44px"></div></div><div class="pills" id="pl"></div>`, 'mitt'); live = () => { $('#pl').innerHTML = S.players.map(p => pill(p.id, p.on ? '' : 'dim')).join(''); lastCd(); }; return; }
+  if (S.scene === 'show') { set(slideHTML()); countUp(main); lastCd(); return; }
+  if (S.scene === 'pick') return pick();
+  if (S.scene === 'break') { set(`<div style="width:120px"><svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${PIC.paus}</svg></div><h1 class="big">Paus</h1><p style="font-size:19px">Poängen är sparade. Lämna sidan öppen eller kom tillbaka via samma länk.</p><p class="mute">Kvar av 2026: <b class="num" id="cd2"></b></p><div id="st"></div>`); live = () => { $('#st').innerHTML = standHTML(ME.pid); lastCd(); }; return; }
   if (S.scene === 'score') { set(`<h1 style="font-size:36px">Ställning</h1><div id="st"></div>`); live = () => $('#st').innerHTML = standHTML(ME.pid); return; }
   if (S.scene === 'midnight') { set(`<div id="mw">${midnightHTML()}</div>`, 'mitt'); return; }
   if (S.scene === 'end') { const m = S.players.find(p => p.id === ME.pid), w = S.players.filter(p => p.rank === 1); set(`<p class="mute">${w.length > 1 ? 'Delad seger' : 'Kvällens vinnare'}</p><h1 class="big">${esc(names(w.map(p => p.id)))}</h1>${m ? `<p>Du slutade på plats ${m.rank} med ${nf(m.pts)} poäng.</p>` : ''}${standHTML(ME.pid)}`); confetti(6000); return; }
@@ -134,7 +146,7 @@ let shot = '', was = null;
 setInterval(() => {
   if (!S || !ME) return; const l = drawBall(false), r = S.scene === 'round' && S.round;
   if (r && !S.paused && r.ends && l <= 0 && draft != null && shot !== r.rid + r.phase) { shot = r.rid + r.phase; submit(draft); }
-  if (S.scene === 'lobby') lastCd();
+  if (['lobby', 'show', 'break'].includes(S.scene)) lastCd();
   if (S.scene === 'midnight') { const p = toMid() > 0; $('#mw') && ($('#mw').innerHTML = midnightHTML()); if (was === true && !p) { confetti(60000); navigator.vibrate?.([200, 100, 200, 100, 600]); } was = p; }
 }, 200);
 if (ME && CODE) Net.open(() => ({ t: 'back', code: CODE, ...ME }), on); else joinView();

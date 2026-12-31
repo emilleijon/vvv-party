@@ -19,8 +19,12 @@ html{font-size:clamp(14px,1.25vw,30px)}body{height:100dvh;overflow:hidden;font-s
 .gal{display:grid;gap:1.2rem;flex:1;min-height:0;justify-content:start;align-content:start}.gal canvas{width:100%}
 .ch{display:grid;gap:.8rem;align-content:start}.ch.m{grid-template-columns:1fr 1fr}.ch>div{background:var(--soft);border-radius:1.1rem;padding:.9rem 1.4rem;font-size:1.7rem;font-weight:700}.ch .true{background:var(--on);color:var(--off)}
 .drick{font-size:1.7rem;background:var(--on);color:var(--off);border-radius:1.2rem;padding:.9rem 1.5rem;align-self:start}
+.wr{margin:-3.2rem -7.5rem -5.4rem -3.6rem;padding:3.2rem 7.5rem 5.4rem 3.6rem}.wt{gap:1.4rem}.huge{font-size:22rem}.wh{font-size:7.6rem;max-width:14ch}.wh2{font-size:6rem}.wt p{font-size:2.4rem}.wcd{font-size:7rem}
+.kinds{grid-template-columns:repeat(auto-fit,minmax(0,1fr));flex:1;gap:2rem}.kind{grid-template-columns:1fr;justify-items:center;text-align:center;align-content:center}.kind .pic{width:13rem}.kind b{font-size:3.4rem}.kind small{font-size:1.8rem}
+.tiles,.cards{grid-template-columns:repeat(4,1fr);gap:1.6rem;flex:1;min-height:0}.tile .pic{width:9rem}.tile{font-size:1.9rem}.card{min-height:0;padding:1.3rem;gap:.6rem}.card .pic{width:6.2rem;flex:none}.card b{font-size:1.9rem;hyphens:manual}
+.readc .pic{width:16rem}.readc p{font-size:2.2rem}
 #snd{position:fixed;right:1rem;bottom:1rem;font-size:1rem;z-index:10}
 .paus{position:fixed;inset:0;background:#17130e;color:#fff6e4;display:grid;place-content:center;text-align:center;z-index:900;gap:1rem}
 @media(max-width:800px){body{overflow:auto}#main{position:static;padding:20px 20px 90px}.split,.join{display:flex;flex-direction:column}.ball{display:none}}
 </style></head><body class="tv"><main id="main"></main><div id="foot"></div><div class="ball hide" id="ball" role="timer"><i></i><b></b></div><button id="snd">Slå på ljud</button>
-<script src="/lib/leaflet.js"></script><script src="/lib/qrcode.js"></script><script src="/common.js"></script><script src="/tv.js"></script></body></html>
+<script src="/lib/leaflet.js"></script><script src="/lib/qrcode.js"></script><script src="/common.js"></script><script src="/flow.js"></script><script src="/tv.js"></script></body></html>
