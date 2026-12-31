@@ -70,7 +70,7 @@ function build(r, done) {
   if (r.phase === 'open') return ({ geo, quiz, near, who, bluff: text, write: text, draw, tap, react, clock, stroop, snake, flap })[r.t](r, ball, qh);
   if (r.phase === 'one') {
     const l = r.choices, c = l.at(-1); navigator.vibrate?.(30);
-    return set(`<section class="seg"><h3>${esc(G.title)}, svar ${r.shown} av ${r.total}</h3>${ph(r)}<div class="one"${r.photo ? ' style="text-align:center;font-size:clamp(23px,6.800vw,34px)"' : ''}>${r.photo && !gap(r.q) ? `<mark>${esc(Cap(c.v))}</mark>` : fillIn(r.q, c.v)}</div></section>${l.length > 1 ? `<div class="prev">${l.slice(0, -1).reverse().map(x => `<div>${esc(Cap(x.v))}</div>`).join('')}</div>` : ''}<p class="mute">${r.shown === r.total ? 'Det var alla. Snart röstar ni.' : 'Skratta lagom. Fler är på väg.'}</p>`);
+    return set(`<section class="seg"><h3>${esc(G.title)}, svar ${r.shown} av ${r.total}</h3>${ph(r)}<div class="one"${r.photo ? ' style="text-align:center;font-size:clamp(23px,6.800vw,34px)"' : ''}>${r.photo && !gap(r.q) ? `<mark>${esc(Cap(c.v))}</mark>` : fillIn(r.q, c.v)}</div></section>${l.length > 1 ? `<div class="prev">${l.slice(0, -1).reverse().map(x => `<div>${esc(Cap(x.v))}</div>`).join('')}</div>` : ''}<p class="mute">${r.shown === r.total ? 'Det var alla. Snart röstar ni.' : 'Fler är på väg.'}</p>`);
   }
   if (r.phase === 'vote') return vote(r, ball, qh);
   if (r.phase === 'reveal') return reveal(r);
