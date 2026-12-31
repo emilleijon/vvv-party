@@ -73,6 +73,7 @@ mark{background:var(--ink);color:var(--cream);padding:.02em .22em .08em;border-r
 .one{font:400 clamp(27px,8.200vw,42px)/1.32 Dela;overflow-wrap:break-word;animation:upp .5s both cubic-bezier(.2,.9,.3,1.2)}.one mark{animation:smack .45s .55s both}.one small{display:block;font:700 18px Fig;margin-bottom:10px}
 @keyframes smack{from{opacity:0;transform:scale(1.700)}}
 .prev{display:grid;gap:8px}.prev>div{background:var(--soft);border-radius:14px;padding:10px 14px;font-weight:600}
+.card b.lng{font-size:16px;line-height:1.16}
 /* val */
 .pic{display:block;width:100%;aspect-ratio:1}
 .kinds,.tiles,.cards{display:grid;gap:12px}.tiles,.cards{grid-template-columns:1fr 1fr}

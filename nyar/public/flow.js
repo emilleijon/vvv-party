@@ -23,6 +23,7 @@ const PIC = {
   mini: `<rect x="10" y="10" width="36" height="36" rx="8" fill="${K}"/><rect x="54" y="10" width="36" height="36" rx="8" fill="${W_}" stroke="${K}" stroke-width="5"/><rect x="10" y="54" width="36" height="36" rx="8" fill="${W_}" stroke="${K}" stroke-width="5"/><rect x="54" y="54" width="36" height="36" rx="8" fill="${K}"/>`,
   paus: `<path d="M26 10h48l-6 36c-2 10-8 15-18 15s-16-5-18-15z" fill="${W_}" stroke="${K}" stroke-width="5" stroke-linejoin="round"/><path d="M30 32h40l-3 15c-2 8-7 11-17 11s-15-3-17-11z" fill="#ffc93c"/><path d="M50 61v24M32 88h36" stroke="${K}" stroke-width="6" stroke-linecap="round"/><circle cx="44" cy="42" r="2.500" fill="${K}"/><circle cx="55" cy="48" r="2.500" fill="${K}"/>`
 };
+PIC.nyar = PIC.paus;
 const picOf = g => `<svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${PIC[g.id] || PIC[g.t] || PIC.quiz}</svg>`;
 
 const SL = {
@@ -51,7 +52,7 @@ function pickHTML(can) {
     return `<div class="kinds">${o.map(([v, t, s, c], i) => `<${tag(can, v)} class="kind" style="--c:${c};--i:${i}"><svg class="pic" viewBox="0 0 100 100" aria-hidden="true">${PIC[v]}</svg><span><b class="dela">${t}</b><small>${s}</small></span></${end(can)}>`).join('')}</div>`;
   }
   if (p.step === 'mini') return `<div class="tiles">${p.list.map((g, i) => `<${tag(can, g.id)} class="tile" style="--c:${g.color};--i:${i}">${picOf(g)}<b>${esc(g.title)}</b></${end(can)}>`).join('')}</div>`;
-  if (p.step === 'prog') return `<div class="cards">${p.list.map((g, i) => `<${tag(can, g.id)} class="card" style="--c:${g.color};--i:${i};--r:${[-1.6, 1.2, 1.5, -1.1][i % 4]}deg">${picOf(g)}<b class="dela">${esc(g.card)}</b></${end(can)}>`).join('')}</div>`;
+  if (p.step === 'prog') return `<div class="cards">${p.list.map((g, i) => `<${tag(can, g.id)} class="card" style="--c:${g.color};--i:${i};--r:${[-1.6, 1.2, 1.5, -1.1][i % 4]}deg">${picOf(g)}<b class="dela ${g.card.length > 42 ? 'lng' : ''}">${esc(g.card)}</b></${end(can)}>`).join('')}</div>`;
   return '';
 }
 const readHTML = () => { const g = S.pick.game; return `<div class="readc">${picOf(g)}${g.card !== g.title ? `<p>${esc(g.card)}</p>` : ''}<h1 class="big">${esc(g.title)}</h1></div>`; };

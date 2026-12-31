@@ -98,7 +98,7 @@ export class Party extends DurableObject {
     const L = this.L;
     d.games.forEach((g, n) => {
       const x = L.games.find(y => y.id === g.id);
-      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; if (x.read == null || d.oldRead?.[g.id]?.includes(x.read)) x.read = g.read; if (d.oldHow?.[g.id] && x.how === d.oldHow[g.id]) x.how = g.how; }
+      if (x) { if (d.old[g.id] && x.title === d.old[g.id]) x.title = g.title; x.kind ??= g.kind; x.card ??= g.card; if (x.read == null || d.oldRead?.[g.id]?.includes(x.read)) x.read = g.read; if (d.oldCard?.[g.id] && x.card === d.oldCard[g.id]) x.card = g.card; if (d.oldHow?.[g.id] && x.how === d.oldHow[g.id]) x.how = g.how; }
       else if (!L.gone.includes(g.id)) { const prev = d.games.slice(0, n).reverse().map(p => L.games.findIndex(y => y.id === p.id)).find(i => i >= 0); L.games.splice(prev == null ? 0 : prev + 1, 0, g); }
     });
     // Var var vi? delas en gång: andra halvan av bilderna flyttas till del 2
@@ -345,7 +345,7 @@ export class Party extends DurableObject {
       case 'game': {
         const title = clip(m.v?.title, 40); if (!title || !TYPES.includes(m.v.t)) return this.send(ws, { t: 'err', m: 'Ge blocket ett namn.' });
         const g = L.games.find(x => x.id === m.v.id);
-        const x = { title, how: clip(m.v.how, 200), kind: m.v.kind === 'mini' ? 'mini' : 'prog', card: clip(m.v.card, 40), read: clip(m.v.read, 600) }; if (g) Object.assign(g, x); else L.games.push({ id: 'g' + rid(6), t: m.v.t, color: m.v.color || '#ffc93c', ...x }); lib = true; break;
+        const x = { title, how: clip(m.v.how, 200), kind: m.v.kind === 'mini' ? 'mini' : 'prog', card: clip(m.v.card, 90), read: clip(m.v.read, 600) }; if (g) Object.assign(g, x); else L.games.push({ id: 'g' + rid(6), t: m.v.t, color: m.v.color || '#ffc93c', ...x }); lib = true; break;
       }
       case 'moveGame': { const i = L.games.findIndex(g => g.id === m.id), dir = m.d < 0 ? -1 : 1; let j = i + dir; while (L.games[j] && (L.games[j].kind || 'prog') !== (L.games[i]?.kind || 'prog')) j += dir; if (i >= 0 && L.games[j]) { [L.games[i], L.games[j]] = [L.games[j], L.games[i]]; lib = true; } break; }
       case 'delGame': { const i = L.games.findIndex(g => g.id === m.id); if (i < 0) break; const g = L.games.splice(i, 1)[0], items = this.itemsOf(g.id); items.forEach(x => delete L.items[x.id]); L.gone.push(g.id); (L.trash ||= []).push({ game: g, i, items }); lib = true; break; }
@@ -357,7 +357,7 @@ export class Party extends DurableObject {
       }
       case 'import': {
         const old = L, nu = { games: [], items: {}, gone: [], seedV: old.seedV, trash: [] };
-        for (const g of (m.games || []).slice(0, 60)) if (TYPES.includes(g.t) && /^[\w-]{1,20}$/.test(g.id)) nu.games.push({ id: g.id, t: g.t, title: clip(g.title, 40) || 'Block', how: clip(g.how, 200), color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#ffc93c', ...(g.kind ? { kind: g.kind === 'mini' ? 'mini' : 'prog', card: clip(g.card, 40), read: clip(g.read, 600) } : {}) });
+        for (const g of (m.games || []).slice(0, 60)) if (TYPES.includes(g.t) && /^[\w-]{1,20}$/.test(g.id)) nu.games.push({ id: g.id, t: g.t, title: clip(g.title, 40) || 'Block', how: clip(g.how, 200), color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#ffc93c', ...(g.kind ? { kind: g.kind === 'mini' ? 'mini' : 'prog', card: clip(g.card, 90), read: clip(g.read, 600) } : {}) });
         this.L = nu; const o = {};
         for (const v of (m.items || []).slice(0, 2000)) { const it = this.clean(v); if (typeof it === 'string') continue; it.o = o[it.g] = (o[it.g] ?? -1) + 1; it.ed = 1; nu.items[it.id] = it; }
         if (!nu.games.length) { this.L = old; return this.send(ws, { t: 'err', m: 'Filen innehåller inga block.' }); }
