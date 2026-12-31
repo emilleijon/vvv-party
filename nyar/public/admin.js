@@ -115,14 +115,17 @@ async function importAll(f) {
 }
 
 /* ---------- bilder ---------- */
+// Chrome kan inte läsa iPhones HEIC. Avkodaren (3 MB) laddas bara när den behövs.
+let heicJs; const heic = f => (heicJs ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/lib/heic-to.js'; s.onload = ok; s.onerror = () => { heicJs = null; no(new Error('avkodare')); }; document.head.append(s); })).then(() => HeicTo({ blob: f, type: 'image/jpeg', quality: .92 }));
+async function load(f) { const u = URL.createObjectURL(f), im = new Image(); im.src = u; try { await im.decode(); return [im, u]; } catch (e) { URL.revokeObjectURL(u); throw e; } }
 async function up(file) {
-  const gps = await gpsOf(file), u = URL.createObjectURL(file), im = new Image(); im.src = u; await im.decode(); let k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), blob; const c = document.createElement('canvas');
+  const gps = await gpsOf(file), [im, u] = await load(file).catch(async () => load(await heic(file))); let k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), blob; const c = document.createElement('canvas');
   for (let q = .84; ; q -= .12) { c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (blob.size < 1.8e6 || q < .4) break; } URL.revokeObjectURL(u);
   const r = await fetch('/api/photo', { method: 'POST', headers: { 'x-admin': KEY }, body: blob }); if (!r.ok) throw new Error('uppladdning'); return { photo: (await r.json()).id, gps };
 }
 async function upMany(g, files) {
-  const need = []; let ok = 0, bad = 0; for (const [i, f] of files.entries()) { toast(`Laddar upp ${i + 1} av ${files.length}…`); try { const { photo, gps } = await up(f); if (G(g).t === 'write') { a('item', { v: { g, t: 'write', photo, q: 'Skriv en bildtext' } }); ok++; continue; } const it = { g, t: 'geo', photo, ...gps }; if (gps) { a('item', { v: it }); ok++; } else need.push(it); } catch (e) { bad++; } }
-  toast([ok && (G(g).t === 'write' ? `${ok} bilder tillagda.` : `${ok} fick plats automatiskt.`), need.length && `${need.length} saknar plats, sätt nålen.`, bad && `${bad} gick inte att läsa.`].filter(Boolean).join(' ')); for (const it of need) await edit(it);
+  const need = []; let ok = 0; const bad = []; for (const [i, f] of files.entries()) { toast(`Laddar upp ${i + 1} av ${files.length}…`); try { const { photo, gps } = await up(f); if (G(g).t === 'write') { a('item', { v: { g, t: 'write', photo, q: 'Skriv en bildtext' } }); ok++; continue; } const it = { g, t: 'geo', photo, ...gps }; if (gps) { a('item', { v: it }); ok++; } else need.push(it); } catch (e) { bad.push(f.name); } }
+  toast([ok && (G(g).t === 'write' ? `${ok} bilder tillagda.` : `${ok} fick plats automatiskt.`), need.length && `${need.length} saknar plats, sätt nålen.`, bad.length && `Gick inte att läsa: ${bad.join(', ')}.`].filter(Boolean).join(' ')); for (const it of need) await edit(it);
 }
 
 /* ---------- redigering ---------- */
