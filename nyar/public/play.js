@@ -78,7 +78,7 @@ function build(r, done) {
 const ph = r => r.photo ? `<img class="photo" style="max-height:38dvh" src="${media(r.photo)}" alt="Bilden till frågan">` : '';
 
 function geo(r, ball) {
-  set(`${ball}<img class="photo" src="${media(r.photo)}" alt="Bilden du ska placera">${'<div class="map" id="map"></div>'}<button class="pri" id="go" disabled>Tryck på kartan</button>`, 'geo');
+  set(`${ball}<img class="photo" src="${media(r.photo)}" alt="Bilden du ska placera">${r.note ? `<p class="dela note">${esc(r.note)}</p>` : ''}${'<div class="map" id="map"></div>'}<button class="pri" id="go" disabled>Tryck på kartan</button>`, 'geo');
   map = mkMap($('#map')); let mk = null; const me = P(ME.pid);
   map.on('click', e => { draft = { lat: e.latlng.lat, lng: wrapLng(e.latlng.lng) }; mk?.remove(); mk = pin(e.latlng.lat, e.latlng.lng, me.color, 'Här').addTo(map); $('#go').disabled = false; $('#go').textContent = 'Lås nålen'; });
   $('#go').onclick = e => { if (submit(draft)) e.target.disabled = true; };
@@ -117,9 +117,10 @@ function totals(res) {
 function reveal(r) {
   const res = r.res, me = res.rows.find(x => x.pid === ME.pid), arc = ['tap', 'react', 'clock', 'stroop', 'snake', 'flap'].includes(r.t), here = l => l.filter(i => S.players.some(p => p.id === i)); let ans = '', extra = '', mid = '';
   const truth = r.t === 'bluff' && res.choices.find(c => c.truth);
-  if (r.t === 'quiz') ans = esc(r.opts[res.a]); if (r.t === 'near') ans = nf(res.a) + ' ' + esc(res.unit || ''); if (r.t === 'geo') ans = esc(res.a.name || ''); if (r.t === 'who') ans = esc(names(here(res.top))) || 'Ingen röstade';
+  if (r.t === 'quiz') ans = esc(r.opts[res.a]); if (r.t === 'near') ans = nf(res.a) + ' ' + esc(res.unit || ''); if (r.t === 'who') ans = esc(names(here(res.top))) || 'Ingen röstade';
   if (r.t === 'bluff') { ans = esc(res.a); const f = here(truth?.votes || []); extra = `<p style="font-size:15px">${f.length ? 'Hittades av ' + esc(names(f)) : 'Ingen gissade rätt'}.</p>`; }
-  const q = `${ph(r)}${r.q ? `<h2 class="q" style="font-size:22px">${esc(r.q)}</h2>` : ''}${ans ? `<div class="ans"><small>${r.t === 'who' ? 'Flest röster' : 'Rätt svar'}</small><p class="dela">${ans}</p>${extra}</div>` : ''}${res.fact ? `<p>${esc(res.fact)}</p>` : ''}${r.t === 'geo' ? '<div class="map" id="map" style="height:42dvh;flex:none"></div>' : ''}`;
+  const geoS = `<div class="map" id="map" style="height:46dvh;flex:none"></div>${r.note ? `<p class="dela note">${esc(r.note)}</p>` : ''}${ph(r)}${res.fact ? `<p>${esc(res.fact)}</p>` : ''}`;
+  const q = r.t === 'geo' ? geoS : `${ph(r)}${r.q ? `<h2 class="q" style="font-size:22px">${esc(r.q)}</h2>` : ''}${ans ? `<div class="ans"><small>${r.t === 'who' ? 'Flest röster' : 'Rätt svar'}</small><p class="dela">${ans}</p>${extra}</div>` : ''}${res.fact ? `<p>${esc(res.fact)}</p>` : ''}`;
   if (['bluff', 'write'].includes(r.t)) mid = res.choices.filter(c => !c.truth).map(c => `<div class="lie"><b style="font-size:18px">${esc(Cap(c.v))}</b><div class="row">${c.by.length ? c.by.map(i => pill(i)).join('') : '<span>Spelets egen lögn</span>'}<span class="grow"></span><b>${rost(c.votes.length)}</b></div></div>`).join('');
   if (r.t === 'draw') mid = `<div class="two">${res.choices.map((c, i) => `<div class="stack" style="gap:6px"><canvas class="ritad" data-i="${i}" style="border:2px solid var(--soft)"></canvas><div class="row">${pill(c.by[0])}<b>${rost(c.votes.length)}</b></div></div>`).join('')}</div>`;
   set(`<section class="verd"><h3>Din runda</h3><div class="dela num">+${nf(me?.pts || 0)}</div></section><section class="seg" id="kl"></section>${seg(r.game.title + (r.of > 1 ? `, ${r.n} av ${r.of}` : ''), q)}${seg({ bluff: 'Lögnerna', write: 'Alla svar', draw: 'Teckningarna' }[r.t] || '', mid)}${arc ? seg('Resultat i spelet', '<div id="bo"></div>') : ''}<section class="seg"><h3>${arc ? 'Ställning totalt' : 'Ställning'}</h3><div id="tot"></div></section>`);

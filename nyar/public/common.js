@@ -70,7 +70,7 @@ const wrapLng = l => ((l + 540) % 360 + 360) % 360 - 180;
 function geoReveal(el, res) {
   const m = mkMap(el, undefined, false), a = res.a, pts = [[a.lat, a.lng]];
   for (const r of res.rows) { if (r.lat == null) continue; let g = r.lng; while (g - a.lng > 180) g -= 360; while (a.lng - g > 180) g += 360; const p = P(r.pid); L.polyline([[r.lat, g], [a.lat, a.lng]], { color: '#17130e', weight: 3, dashArray: '4 7', interactive: false }).addTo(m); pin(r.lat, g, p.color, p.name).addTo(m); pts.push([r.lat, g]); }
-  pin(a.lat, a.lng, '', a.name || 'Här', true).addTo(m); setTimeout(() => { if (!m._mapPane) return; m.invalidateSize(); m.fitBounds(pts, { animate: false, padding: [46, 46], maxZoom: 14 }); }, 90); return m;
+  pin(a.lat, a.lng, '', 'Här', true).addTo(m); setTimeout(() => { if (!m._mapPane) return; m.invalidateSize(); m.fitBounds(pts, { animate: false, padding: [46, 46], maxZoom: 14 }); }, 90); return m;
 }
 
 /* ---------- ritningar ---------- */

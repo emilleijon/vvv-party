@@ -35,7 +35,7 @@ function build(r) {
   const G = r.game, qh = r.q ? `<h1 class="q">${esc(r.q)}</h1>` : `<h1 class="q">${esc(G.title)}</h1>`, no = `<p class="mute">${esc(G.title)}${r.of > 1 ? `, ${r.n} av ${r.of}` : ''}</p>`;
   if (r.phase === 'intro') return set(`<h1 class="big">${esc(G.title)}</h1><p class="lead">${esc(G.how)}</p>`, 'mitt');
   if (r.phase === 'reveal') return reveal(r, qh, no);
-  if (r.t === 'geo') return set(`${no}<div style="flex:1;min-height:0">${ph(r)}</div>`);
+  if (r.t === 'geo') return set(`${no}${r.note ? `<h1 style="font-size:3rem">${esc(r.note)}</h1>` : ''}<div style="flex:1;min-height:0">${ph(r)}</div>`);
   if (r.phase === 'one') {
     const l = r.choices, one = `<div class="one">${r.photo && !gap(r.q) ? `<mark>${esc(Cap(l.at(-1).v))}</mark>` : fillIn(r.q, l.at(-1).v)}</div>`, prev = l.length > 1 ? `<div class="pills">${l.slice(0, -1).map(x => `<span class="pill" style="background:#fff6e4">${esc(Cap(x.v))}</span>`).join('')}</div>` : ''; beep(180, .25, 0, 'sawtooth', .08); beep(620, .2, .5);
     return set(`<p class="mute">${esc(G.title)}, svar ${r.shown} av ${r.total}</p>${r.photo ? `<div class="split"><div>${ph(r)}</div><div class="stack" style="align-content:center">${one}${prev}</div></div>` : one + prev}`, r.photo ? '' : 'mitt');
@@ -50,7 +50,7 @@ function gallery(l, res) { const n = l.length, W = innerWidth * .84, H = innerHe
 function reveal(r, qh, no) {
   let kh = null; live = () => { const e = $('#kl'), h = vlHTML(S.round.res); if (e && h !== kh) { if (kh) beep(880, .25); kh = h; e.innerHTML = h; e.classList.toggle('hide', !h); fit(); } tell(S.round, null); };
   const res = r.res, D = '<div class="drick" id="kl"></div>', F = res.fact ? `<p class="lead">${esc(res.fact)}</p>` : '', n = S.players.length, list = '<p class="mute">Rundans poäng</p>' + rowsHTML(res, null, n > 10 ? 8 : 10) + (n > 10 ? '<p class="mute">Resten ser sin placering i mobilen.</p>' : '');
-  if (r.t === 'geo') { set(`<div class="split"><div class="map" id="map" style="height:100%"></div><div class="stack" style="align-content:start;overflow:hidden"><div class="row" style="flex-wrap:nowrap"><img src="${media(r.photo)}" alt="" style="width:9rem;height:9rem;object-fit:cover;border-radius:1rem"><h1 style="font-size:2.6rem">${esc(res.a.name || 'Här var det')}</h1></div>${D}${list}</div></div>`); map = geoReveal($('#map'), res); return; }
+  if (r.t === 'geo') { set(`<div class="split"><div class="map" id="map" style="height:100%"></div><div class="stack" style="align-content:start;overflow:hidden">${r.note ? `<h1 style="font-size:2.6rem">${esc(r.note)}</h1>` : ''}<img src="${media(r.photo)}" alt="" style="height:15rem;max-width:100%;object-fit:contain;justify-self:start;border-radius:1rem">${D}${list}</div></div>`); map = geoReveal($('#map'), res); return; }
   let L = '';
   if (r.t === 'quiz') L = `<div class="opt" style="grid-template-columns:1fr">${r.opts.map((o, i) => `<div class="${i === res.a ? 'ratt' : 'fel'}" style="min-height:0;padding:1rem 1.4rem">${esc(o)}<div class="pills">${res.count[i].map(p => pill(p)).join('')}</div></div>`).join('')}</div>`;
   else if (r.t === 'near') L = `<p class="mute">Rätt svar</p><div class="dela" style="font-size:5.4rem">${nf(res.a)}</div><p class="lead">${esc(res.unit || '')}</p>`;

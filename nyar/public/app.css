@@ -74,6 +74,7 @@ mark{background:var(--ink);color:var(--cream);padding:.02em .22em .08em;border-r
 @keyframes smack{from{opacity:0;transform:scale(1.700)}}
 .prev{display:grid;gap:8px}.prev>div{background:var(--soft);border-radius:14px;padding:10px 14px;font-weight:600}
 .card b.lng{font-size:16px;line-height:1.16}
+.note{font-size:24px}
 /* klunkar */
 .vl{display:grid;grid-template-columns:minmax(74px,auto) 1fr;gap:4px 12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px}.vl small{font-weight:700;font-size:15px}.vl>b{grid-column:2;font-size:18px}.vl>div{display:flex;flex-wrap:wrap;gap:6px}.vl>b .pill{margin:0 4px}.vl.gav>b{animation:smack .4s both;transform-origin:left}
 .seg.ge{background:#ffc93c;box-shadow:0 0 0 4px #17130e}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}

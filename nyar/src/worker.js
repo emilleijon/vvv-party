@@ -397,7 +397,7 @@ export class Party extends DurableObject {
     const it = { id: /^[\w-]{1,20}$/.test(v.id || '') ? v.id : 'i' + rid(8), g: g.id, t: g.t, q: clip(v.q, 240) };
     if (v.off) it.off = 1; if (v.fact) it.fact = clip(v.fact, 300); if (/^u\w+$/.test(v.photo || '')) it.photo = v.photo;
     if (v.secs !== '' && v.secs != null && Number.isFinite(+v.secs)) it.secs = Math.max(0, Math.min(600, +v.secs | 0));
-    if (g.t === 'geo') { if (!it.photo) return 'Lägg till en bild.'; if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return 'Sätt nålen på kartan.'; it.lat = v.lat; it.lng = v.lng; it.name = clip(v.name, 80); }
+    if (g.t === 'geo') { if (!it.photo) return 'Lägg till en bild.'; if (!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return 'Sätt nålen på kartan.'; it.lat = v.lat; it.lng = v.lng; it.name = clip(v.name, 80); if (v.late) it.late = 1; }
     else if (g.t !== 'clock' && !it.q && !['tap', 'react', 'stroop', 'snake', 'flap'].includes(g.t)) return 'Skriv en fråga.';
     if (g.t === 'quiz') { const o = (v.opts || []).map((s, i) => [clip(s, 80), i]).filter(x => x[0]); if (o.length < 2) return 'Minst två svarsalternativ.'; const a = o.findIndex(x => x[1] === v.a); if (a < 0) return 'Markera rätt svar.'; it.opts = o.map(x => x[0]); it.a = a; }
     if (g.t === 'near') { if (v.a === '' || v.a == null || !Number.isFinite(+v.a)) return 'Rätt svar måste vara ett tal.'; it.a = +v.a; it.unit = clip(v.unit, 20); }
@@ -428,7 +428,7 @@ export class Party extends DurableObject {
       const it = c.it;
       rnd = { rid: c.rid, t: it.t, game: c.game, n: c.n, of: c.of, phase: c.phase, ends: c.ends, dur: c.dur, done: Object.keys(c.phase === 'vote' || c.phase === 'voted' ? c.votes : c.ans) };
       if (c.phase !== 'intro') Object.assign(rnd, { q: it.q, photo: it.photo, opts: it.opts, unit: it.unit, delays: c.delays, target: it.t === 'clock' ? it.a : undefined });
-      if (it.t === 'geo' && c.phase !== 'intro') rnd.q = '';
+      if (it.t === 'geo' && c.phase !== 'intro') { rnd.q = ''; if (!it.late || c.phase === 'reveal') rnd.note = it.name; }
       if (c.phase === 'one') { rnd.shown = c.shown; rnd.total = c.choices.length; }
       if (c.phase === 'reveal') rnd.res = c.res;
     }
