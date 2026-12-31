@@ -92,7 +92,7 @@ function near(r, ball, qh) {
 }
 function who(r, ball, qh) { set(`${ball}${ph(r)}${qh}<div class="opts" style="grid-template-columns:1fr 1fr">${S.players.map(p => `<button data-i="${p.id}" style="background:${p.color};color:#17130e;box-shadow:0 0 0 2px #17130e">${esc(p.name)}</button>`).join('')}</div>`); $$('.opts button').forEach(b => b.onclick = () => submit(b.dataset.i)); }
 function text(r, ball, qh) {
-  const bl = r.t === 'bluff'; set(`${ball}${ph(r)}${qh}<form class="stack" id="f"><label class="stack" style="gap:6px"><span>${bl ? 'Hitta på ett falskt svar som låter sant' : gap(r.q) ? 'Vad ska stå i luckan? Ju värre, desto bättre.' : 'Ditt svar'}</span><textarea id="v" rows="2" maxlength="90" enterkeyhint="send" ${gap(r.q) ? 'autocapitalize="off"' : ''}></textarea></label><button class="pri" id="go">Skicka</button></form>`);
+  const bl = r.t === 'bluff'; set(`${ball}${ph(r)}${qh}<form class="stack" id="f"><label class="stack" style="gap:6px"><span>${bl ? 'Hitta på ett falskt svar som låter sant' : gap(r.q) ? 'Vad ska stå i luckan? Roligast vinner.' : 'Ditt svar'}</span><textarea id="v" rows="2" maxlength="90" enterkeyhint="send" ${gap(r.q) ? 'autocapitalize="off"' : ''}></textarea></label><button class="pri" id="go">Skicka</button></form>`);
   const v = $('#v'); v.oninput = () => draft = v.value.trim() || null; v.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#f').requestSubmit(); } };
   $('#f').onsubmit = e => { e.preventDefault(); if (!v.value.trim()) return toast('Skriv något först.'); if (submit(v.value.trim())) $('#go').disabled = true; };
 }
